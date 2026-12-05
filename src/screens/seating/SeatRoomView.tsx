@@ -33,6 +33,9 @@ interface Drag {
   moved: boolean;
 }
 
+/** A guest's seat: a light warm tint, so guests stand out from residents (and print pale). */
+const GUEST_TINT = '#FEF3C7';
+
 const seatAt = (x: number, y: number): SeatKey | null => {
   const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-seat]');
   return el?.dataset.seat ?? null;
@@ -147,7 +150,7 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
               width: box.w,
               height: box.h,
               transform: `rotate(${lab.angle}deg)`,
-              background: sel ? '#DBEAFE' : !r && placing ? '#DBEAFE' : !r ? '#FFFFFF' : 'transparent',
+              background: sel ? '#DBEAFE' : !r && placing ? '#DBEAFE' : !r ? '#FFFFFF' : lab.guest ? GUEST_TINT : 'transparent',
               border: sel ? '1px solid #93C5FD' : r && isGone(r) ? '1.5px dashed #6B7280' : r ? '1px solid transparent' : placing ? '1.5px solid #2563EB' : '1px solid #CBD5E1',
               borderRadius: r ? 6 : '50%',
               color: r && isGone(r) ? '#4B5563' : r ? '#111827' : placing ? '#1D4ED8' : '#9CA3AF',
@@ -174,15 +177,7 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
                   </svg>
                 )}
                 {hasAlert(r) && <AlertBadge size={Math.max(10, lab.fontSize - 1)} />}
-                {lab.of ? (
-                  <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0, lineHeight: 1.1 }}>
-                    {/* A guest: "Guest" small and grey on top, whose guest under it, so it reads "Guest · Alma A." */}
-                    <span style={{ color: '#6B7280', fontWeight: 500 }}>{lab.name}</span>
-                    <span style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lab.of}</span>
-                  </span>
-                ) : (
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', marginLeft: hasAlert(r) ? 3 : 0 }}>{lab.name}</span>
-                )}
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', marginLeft: hasAlert(r) ? 3 : 0, fontStyle: lab.guest ? 'italic' : undefined }}>{lab.name}</span>
               </>
             ) : (
               <svg viewBox="0 0 10 10" width={placing ? 10 : 8} height={placing ? 10 : 8} aria-hidden="true" style={{ display: 'block' }}>

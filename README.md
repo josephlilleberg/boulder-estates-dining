@@ -182,7 +182,7 @@ guests moves (to an empty table if there is one) and the tablemates stay. If no 
 party, residents sitting on their own give up a table big enough (moving together if a table has room
 for them all) rather than the party being squeezed in. A party sits side by side with the host in the
 middle and guests either side, around the host's own seat when they stay at their table, and on the map
-each guest shows **Guest** in grey above their resident's name. A table switched to **Seat last** in the Room
+each guest shows as **Alma +1** (a second one **Alma +2**) in italics on a tinted seat. A table switched to **Seat last** in the Room
 Designer (it shows SEAT LAST on the seating maps) gets nobody moved or added to it while any other table
 has room; those whose own seat is there keep it. A table switched to **Closed** (greyed, CLOSED on the maps)
 gets nobody at all, except someone placed there by hand, and those whose seat is there move within their section.
@@ -197,7 +197,7 @@ cancelled and who's added) and **Resident sheet** (everyone coming, A–Z, with 
 from the event's seats: residents with their own chair and drinks, each guest as "+ Kim A." with blank
 drinks. People in extra places past a table's seats aren't on the sheets; the window says how many.
 On the **Seating** tab, **Print…** prints the seating map itself, one landscape Letter page per
-section, with names at every seat (each guest as **Guest** above their resident's name) and anyone in extra places listed under it.
+section, with names at every seat (each guest as **Alma +1** on a tinted seat) and anyone in extra places listed under it.
 
 ### Room Designer
 

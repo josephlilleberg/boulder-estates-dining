@@ -161,7 +161,7 @@ dependencies = [
 
 [[package]]
 name = "boulder-estates-dining"
-version = "0.1.51"
+version = "0.1.52"
 dependencies = [
  "log",
  "rusqlite",

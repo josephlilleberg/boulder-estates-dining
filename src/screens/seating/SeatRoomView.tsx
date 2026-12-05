@@ -19,6 +19,8 @@ interface Props {
   onDropTable?: (residentId: string, tableId: string) => void;
   /** Under each table number ("3/4"); dim greys out a table nobody sits at. */
   tableInfo?: Map<string, { text: string; dim: boolean }>;
+  /** A printed page: empty seats draw nothing (no + marks). */
+  printed?: boolean;
 }
 
 interface Drag {
@@ -48,7 +50,7 @@ export function dropTargetAt(x: number, y: number): { seat: SeatKey } | { table:
 // The section drawn to scale: tables, names against the table edge, "+" circles
 // on empty seats. Names drag with the pointer (not HTML5 drag and drop, which the
 // Windows webview hands to the app shell for file drops).
-export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, onDropTable, children, pinned, tableInfo }: Props) {
+export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, onDropTable, children, pinned, tableInfo, printed }: Props) {
   const drag = useRef<Drag | null>(null);
   const justDragged = useRef(false);
   const [ghost, setGhost] = useState<{ name: string; x: number; y: number; over: SeatKey | null } | null>(null);
@@ -115,6 +117,7 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
       })}
       {room.labels.map((lab) => {
         const r = lab.resident;
+        if (printed && !r) return null;
         const sel = lab.key === selectedKey || lab.key === ghost?.over;
         const D = placing ? 20 : 16;
         const box = r ? lab : { ...lab, l: lab.l + lab.w / 2 - D / 2, t: lab.t + lab.h / 2 - D / 2, w: D, h: D };

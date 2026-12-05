@@ -1,6 +1,9 @@
 import { useMemo, useState } from 'react';
 import { statusText } from '../../domain/labels';
+import { fullName } from '../../domain/model';
+import { PrintDialog } from '../../sheets/PrintDialog';
 import { useStore } from '../../state/store';
+import { FORM_PAGE, PrefsForm } from './PrefsForm';
 import type { ScreenProps } from '../types';
 import { NameDialog } from './dialogs';
 import { buildList, type SortKey } from './list';
@@ -16,6 +19,8 @@ export function ResidentsScreen(props: ScreenProps) {
   const [sort, setSort] = useState<SortKey>('last');
   const [archivedView, setArchivedView] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [printing, setPrinting] = useState(false);
+  const data = useStore((s) => s.data);
 
   const atSite = useMemo(() => residents.filter((r) => r.siteId === site.id), [residents, site.id]);
   const pool = useMemo(() => atSite.filter((r) => r.archived === archivedView), [atSite, archivedView]);
@@ -36,6 +41,22 @@ export function ResidentsScreen(props: ScreenProps) {
 
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'stretch' }}>
+      {printing && (
+        <PrintDialog
+          title="Preferences forms"
+          subtitle="Chair, meals, drinks and extras, to fill in by hand with a resident"
+          // A blank form, then one per resident here (A–Z) with just their name and apt #. Starts on whoever is open.
+          items={[
+            { key: 'blank', label: 'Blank form', sub: 'No name, for someone new', ...FORM_PAGE, render: () => <PrefsForm data={data} site={site} resident={null} /> },
+            ...atSite
+              .filter((r) => !r.archived)
+              .sort((a, b) => a.last.localeCompare(b.last) || a.first.localeCompare(b.first))
+              .map((r) => ({ key: r.id, group: 'With a name', label: fullName(r), sub: r.apt ? `Apt ${r.apt}` : undefined, ...FORM_PAGE, render: () => <PrefsForm data={data} site={site} resident={r} /> })),
+          ]}
+          startOn={(i) => i.key === (selected?.id ?? 'blank')}
+          onClose={() => setPrinting(false)}
+        />
+      )}
       <section className="card" style={{ flex: '1 1 300px', maxWidth: 380, height: PANEL_HEIGHT, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid #E5E7EB' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
@@ -43,9 +64,14 @@ export function ResidentsScreen(props: ScreenProps) {
               {archivedView ? 'Archived' : 'Residents'} <span style={{ fontSize: 14, fontWeight: 500, color: '#4B5563' }}>{count}</span>
             </h1>
             {!archivedView && (
-              <button type="button" className="btn sm primary" onClick={() => setAdding(true)}>
-                + Add
-              </button>
+              <span style={{ display: 'flex', gap: 6 }}>
+                <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setPrinting(true)} title="A preferences form to fill in with a resident">
+                  Print…
+                </button>
+                <button type="button" className="btn sm primary" onClick={() => setAdding(true)}>
+                  + Add
+                </button>
+              </span>
             )}
           </div>
           <div style={{ position: 'relative' }}>

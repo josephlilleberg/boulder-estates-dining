@@ -141,7 +141,11 @@ export function SeatingScreen({ site, meal, opening, onMeal, onResident, navigat
             items={tabs.map((t) => ({
               key: String(t.section),
               label: `${meal} · ${t.label}`,
-              sub: `${seatedIn(t.section)} seated`,
+              // Those who print: anyone gone until further notice is left off the page.
+              sub: `${openTables
+                .filter((x) => x.section === t.section)
+                .flatMap((x) => Array.from({ length: seatCount(x.shape) }, (_, i) => roster.bySeat.get(seatKey(x.id, i))))
+                .filter((r) => r && !isGone(r)).length} seated`,
               ...MAP_PAGE,
               render: () => (
                 <SeatingMapPage

@@ -92,6 +92,11 @@ sheet previews scale to fit the window, so nothing needs scrolling.
 
 ### Residents
 
+**Print…** (beside + Add) prints preferences forms on Letter to fill in by hand: a **Blank form**, or one with a
+resident's name and apt # at the top (the resident open on screen starts ticked). Each has name and apt #, meals attended,
+chair, diabetic diet, drinks by meal (two drinks and a coffee or tea, with the cups and every drink
+served listed), extras by meal (tick, how many, which kind) and lines for allergies and notes; nothing else is filled in.
+
 The list (sortable by last or first name, searchable) and each resident's card. The card's own
 meal tabs (each showing On or Off) pick the meal, so the top bar's meal picker isn't shown here.
 
@@ -154,7 +159,8 @@ and **Print** opens the print dialog. Who's on the plan is set on each resident'
   size. The Meal Plan's Print and an event's Cancellations & additions, Resident sheet and Setup & server sheets open the same window.
 
 The Seating screen's **Print…** prints that meal's everyday seating map, one landscape Letter page per
-section (all ticked). Every sheet keeps its drawing at least 0.3" from the left and right edges (and the 11 × 17 setup
+section (all ticked). The printout leaves off the empty-seat marks and anyone gone until further notice;
+the screen still shows both. Every sheet keeps its drawing at least 0.3" from the left and right edges (and the 11 × 17 setup
 sheets ¼" or more from the bottom): most office printers can't print closer, and Windows prints at
 actual size, so anything nearer the edge is clipped.
 

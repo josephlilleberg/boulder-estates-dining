@@ -11,6 +11,9 @@ import type { ScreenProps } from '../types';
 import { cropOf, frameCrop, detailFacts, detailRows, mealRoster, parseSeatKey, pickerList, pickerPosition, seatingScale, seatKey, seatRoom, shortWhere, type SeatKey, type SeatLabel } from './model';
 import { GoneTag, NotSeatedList } from './NotSeatedList';
 import { SeatRoomView } from './SeatRoomView';
+import { MAP_PAGE, SeatingMapPage } from './SeatingMapPage';
+import { PrintDialog } from '../../sheets/PrintDialog';
+import { sheetDay } from '../../sheets/useSheets';
 
 export function SeatingScreen({ site, meal, opening, onMeal, onResident, navigate }: ScreenProps) {
   const data = useStore((s) => s.data);
@@ -28,6 +31,7 @@ export function SeatingScreen({ site, meal, opening, onMeal, onResident, navigat
   const cur = ui.meal === meal ? ui : { meal, sel: null, pop: null, pick: null };
   const setCur = (p: Partial<typeof cur>) => setUi({ ...cur, ...p, meal });
   const [popQ, setPopQ] = useState('');
+  const [printing, setPrinting] = useState(false);
 
   const layoutId = data.layouts.find((l) => l.siteId === site.id && l.active)?.id;
   const openTables = useMemo(
@@ -116,6 +120,9 @@ export function SeatingScreen({ site, meal, opening, onMeal, onResident, navigat
             {nAway > 0 && <span title="Gone until further notice: their seats are kept but print empty"> · {nAway} gone</span>}
           </span>
           <div style={{ flex: '1 1 0' }} />
+          <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setPrinting(true)} title="This meal's seating map, one page per section">
+            Print…
+          </button>
           <Segmented
             label="Section"
             role="tablist"
@@ -127,6 +134,27 @@ export function SeatingScreen({ site, meal, opening, onMeal, onResident, navigat
             }}
           />
         </div>
+        {printing && (
+          <PrintDialog
+            title="Print seating"
+            subtitle={`${meal} · everyday seating`}
+            items={tabs.map((t) => ({
+              key: String(t.section),
+              label: `${meal} · ${t.label}`,
+              sub: `${seatedIn(t.section)} seated`,
+              ...MAP_PAGE,
+              render: () => (
+                <SeatingMapPage
+                  tables={openTables.filter((x) => x.section === t.section)}
+                  occupant={(k) => roster.bySeat.get(k) ?? null}
+                  title={`${meal} seating${tabs.length > 1 ? ` · ${t.label}` : ''}`}
+                  right={`Printed ${sheetDay(new Date())}`}
+                />
+              ),
+            }))}
+            onClose={() => setPrinting(false)}
+          />
+        )}
         {pickRes && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10, padding: '8px 12px', borderRadius: 8, background: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: 14, color: '#1E3A8A' }}>
             <span style={{ flex: 1 }}>

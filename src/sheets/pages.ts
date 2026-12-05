@@ -35,6 +35,8 @@ const LEGEND_ROOM = 96;
 export const PAGE_CHROME = 64;
 /** A server sheet's drawing area: the page less its side margins, header and bottom margin. */
 export const serverArea = (w: number, h: number): Area => ({ w: drawW(w), h: h - PAGE_CHROME - 2 });
+/** Extra margin (CSS px, 1/4 in) the 11 × 17 setup drawings keep from the paper's edge, which most printers can't print to. */
+const PRINT_SAFE = 24;
 /** Room kept under a setup drawing for its key (one row of groups, 49 px) and the gap above it. */
 const KEY_ROOM = 64;
 
@@ -174,7 +176,7 @@ export function buildPage(
   if (sheet.kind === 'combined') {
     // Like a server sheet, a room with space to spare is laid out for a smaller area (z) and drawn that
     // much larger, to the room's true scale; a long notes list can then take some of it back.
-    const full = areaFor(w, h, LEGEND_ROOM);
+    const full = areaFor(w - 2 * PRINT_SAFE, h, LEGEND_ROOM);
     const fits = (z: number) => serverRoom(tables, occupant, meal, data.beverages, { draw: 'both', probe: true, area: { w: full.w / z, h: full.h / z } }).scale >= 1;
     const z = SERVER_GROW.find(fits) ?? 1;
     const room = serverRoom(tables, occupant, meal, data.beverages, { draw: 'both', area: { w: full.w / z, h: full.h / z } });
@@ -211,7 +213,8 @@ export function buildPage(
   // a room with space to spare is laid out for a smaller area first (z), so the tables, chips and
   // words come out that much larger while the arrangement stays the same.
   if (sharedLayout(opening)) {
-    const [PW, PH] = [drawW(w), h - PAGE_CHROME - KEY_ROOM];
+    // Kept a quarter inch inside the page's own margins: drawn to the edge, printers clip it.
+    const [PW, PH] = [drawW(w) - 2 * PRINT_SAFE, h - PAGE_CHROME - KEY_ROOM - 2 * PRINT_SAFE];
     const full = { w: (PW * LETTER_AREA.h) / PH, h: LETTER_AREA.h };
     const fits = (z: number) => serverRoom(tables, occupant, meal, data.beverages, { draw: 'setup', shared: true, probe: true, area: { w: full.w / z, h: full.h / z } }).scale >= 1;
     const z = SERVER_GROW.find(fits) ?? 1;
@@ -223,10 +226,10 @@ export function buildPage(
       body: { kind: 'server', room, notes: [], legend: 'setup', notesShown: false, roomScale: Math.min(PW / (room.w + 2), PH / (room.h + 2)) },
     };
   }
-  // Setup: the page less its header and margin, and the room kept for the key.
+  // Setup: the page less its header and margin, the room kept for the key, and a margin printers can reach.
   return {
     ...base,
     title: `${meal} · Setup`,
-    body: { kind: 'setup', room: setupRoom(opening.sections, tables, occupant, meal, drawW(w) + 4, h - PAGE_CHROME - KEY_ROOM) },
+    body: { kind: 'setup', room: setupRoom(opening.sections, tables, occupant, meal, drawW(w) + 4 - 2 * PRINT_SAFE, h - PAGE_CHROME - KEY_ROOM - PRINT_SAFE) },
   };
 }

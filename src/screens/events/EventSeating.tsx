@@ -12,6 +12,7 @@ import { sheetDay } from '../../sheets/useSheets';
 import { Dialog } from '../../ui/Dialog';
 import { useSize } from '../../ui/useSize';
 import { cropOf, frameCrop, parseSeatKey, seatKey, seatingScale, seatRoom, type SeatKey, type SeatLabel } from '../seating/model';
+import { MAP_PAGE, SeatingMapPage } from '../seating/SeatingMapPage';
 import { dropTargetAt, SeatRoomView } from '../seating/SeatRoomView';
 
 // An event's seating map, with a side panel: who's selected, who isn't seated yet, and what's
@@ -21,10 +22,6 @@ import { dropTargetAt, SeatRoomView } from '../seating/SeatRoomView';
 // Print… prints the map, one landscape Letter page per section.
 
 const GUEST = 'guest:';
-// The printed map: Letter, landscape.
-const PRINT_W = 1056;
-const PRINT_H = 816;
-const PRINT_PAD = 36;
 const guestOf = (host: Resident, g: number): Resident => ({ ...host, id: `${GUEST}${host.id}:${g}`, first: 'Guest', last: `of ${fullName(host)}`, nickname: null, notes: [] });
 const nameOf = (r: Resident) => (r.id.startsWith(GUEST) ? 'Guest' : shortName(r));
 /** The map's ids back to a person: a resident's id, or "guest:<host id>:<n>". */
@@ -95,32 +92,22 @@ export function EventSeating({ event: e, site }: { event: DiningEvent; site: Sit
   };
   const room = seatRoom(tables, sc, view, (k) => bySeat.get(k) ?? null, placing, nameOf, ownerOf);
 
-  /** A section's map as a printed page: as large as fits, with anyone in extra places listed under it. */
+  /** A section's map as a printed page, with anyone in extra places listed under it. */
   const printPage = (n: number) => {
     const T = all.filter((t) => t.section === n);
     const more = T.filter((t) => extras.has(t.id)).map((t) => `Table ${t.number}: ${extras.get(t.id)!.join(', ')}`);
-    const mw = PRINT_W - 2 * PRINT_PAD;
-    const mh = PRINT_H - 2 * PRINT_PAD - 48 - (more.length ? 24 : 0);
-    const c = cropOf(T);
-    const s = c ? Math.min(2, mw / c.w, mh / c.h) : 1;
-    const r = seatRoom(T, s, c ? frameCrop(c, s, mw, mh) : c, (k) => bySeat.get(k) ?? null, false, nameOf, ownerOf);
     const label = sections.find((x) => x.section === n)?.label ?? '';
     return (
-      <div className="sheet-page" style={{ width: PRINT_W, height: PRINT_H, boxSizing: 'border-box', padding: PRINT_PAD, background: '#FFFFFF', color: '#111827', display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', borderBottom: '2px solid #111827', paddingBottom: 6 }}>
-          <span style={{ fontSize: 20, fontWeight: 700 }}>
-            {e.name}
-            {sections.length > 1 ? ` · ${label}` : ''}
-          </span>
-          <span style={{ fontSize: 13, color: '#4B5563' }}>
-            {sheetDay(new Date(`${e.date}T00:00`))} · {e.meal}
-          </span>
-        </div>
-        <div style={{ display: 'grid', justifyContent: 'center' }}>
-          <SeatRoomView room={r} selectedKey={null} picking={false} tableInfo={tableInfo} onSeatClick={() => {}} onDrop={() => {}} />
-        </div>
-        {more.length > 0 && <div style={{ fontSize: 12, color: '#374151' }}>Extra places · {more.join(' · ')}</div>}
-      </div>
+      <SeatingMapPage
+        tables={T}
+        occupant={(k) => bySeat.get(k) ?? null}
+        title={sections.length > 1 ? `${e.name} · ${label}` : e.name}
+        right={`${sheetDay(new Date(`${e.date}T00:00`))} · ${e.meal}`}
+        nameOf={nameOf}
+        ownerOf={ownerOf}
+        tableInfo={tableInfo}
+        footer={more.length ? `Extra places · ${more.join(' · ')}` : undefined}
+      />
     );
   };
   const seatedIn = (n: number) => e.seats.filter((s) => all.find((t) => t.id === s.tableId)?.section === n).length;
@@ -430,7 +417,7 @@ export function EventSeating({ event: e, site }: { event: DiningEvent; site: Sit
         <PrintDialog
           title="Print seating"
           subtitle={`${e.name} · ${e.meal}`}
-          items={sections.map((s) => ({ key: String(s.section), label: `Seating · ${s.label}`, sub: `${seatedIn(s.section)} seated`, w: PRINT_W, h: PRINT_H, render: () => printPage(s.section) }))}
+          items={sections.map((s) => ({ key: String(s.section), label: `Seating · ${s.label}`, sub: `${seatedIn(s.section)} seated`, ...MAP_PAGE, render: () => printPage(s.section) }))}
           onClose={() => setPrinting(false)}
         />
       )}

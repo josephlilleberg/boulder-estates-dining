@@ -153,6 +153,10 @@ and **Print** opens the print dialog. Who's on the plan is set on each resident'
   sheet prints on 11×17 and the others on Letter, so the app opens one print dialog per paper
   size. The Meal Plan's Print and an event's Cancellations & additions, Resident sheet and Setup & server sheets open the same window.
 
+The Seating screen's **Print…** prints that meal's everyday seating map, one landscape Letter page per
+section (all ticked). The 11 × 17 setup sheets keep a quarter inch more margin than the page itself, since
+most printers can't print right to the edge.
+
 ### Events
 
 Thanksgiving, Christmas and the like, each with its own guest list and seating. The guest list

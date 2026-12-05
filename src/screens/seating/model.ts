@@ -76,8 +76,10 @@ export interface SeatLabel {
   name: string;
   /** A resident's guest (event seating): drawn in italics on a tinted seat. */
   guest?: boolean;
-  /** A guest's number ("+1"), drawn small above the name of the resident they came with. */
+  /** A guest's number ("+1"), drawn small beside the name of the resident they came with, on the side away from the table. */
   tag?: string;
+  /** The tag goes under the name: the seat's text was turned the right way up, so "up" faces the table (seats below a table). */
+  tagBelow?: boolean;
   l: number;
   t: number;
   w: number;
@@ -212,6 +214,9 @@ export function seatRoom(
       l.l += (l.nx * extra) / 2;
       l.t += (l.ny * extra) / 2 - extra / 2;
       l.h += extra;
+      // Text "up" after rotating by the label's angle is (sin, -cos); away from the table is the outward normal.
+      const a = (l.angle * Math.PI) / 180;
+      if (Math.sin(a) * l.nx - Math.cos(a) * l.ny < 0) l.tagBelow = true;
     }
   }
   return out;

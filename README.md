@@ -66,29 +66,51 @@ The rooms and tables for Boulder Estates' three sections come built in.
 
 ## Using the app
 
-The top bar runs in shift order: **Seating · Residents · Setup & Drinks · Meal Plan**, then, after a divider, **More** for Events and
+The top bar runs in shift order: **Seating · Residents · Meal Plan**, then, after a divider, **More** for Events and
 Settings, used now and then (the button takes the name of the one you're on; the Room Designer
 opens from Settings). When an event is coming up within a week, **Events · Dec 24** is a tab of
-its own after the divider (and Settings stands on its own) until the day has passed. Seating and Setup & Drinks have the **meal** picker (Breakfast, Dinner, Supper) next
+its own after the divider (and Settings stands on its own) until the day has passed. Seating has the **meal** picker (Breakfast, Dinner, Supper) next
 to their title. The bar fits on one line on a laptop; on narrower windows the
 screen names shrink to icons (hover for the name).
 
-**Shortcuts:** Ctrl+Z (⌘Z on Mac) undoes the last change, Ctrl+P opens Setup & Drinks with the Print window, and Ctrl+F
+**Shortcuts:** Ctrl+Z (⌘Z on Mac) undoes the last change, Ctrl+P opens Seating's Print window, and Ctrl+F
 jumps to resident search. Big changes (deleting or archiving a resident, closing a section,
 deleting a table) show a pop-up with an **Undo** button.
 
 ### Seating
 
-A map of the dining room, one tab per open section. The map, the Room Designer and the
+One screen for a meal: the **Map** to seat people, and beside it on the same row the meal's sheets
+(**Setup**, **Server 1 2 3**) exactly as they print. The meal picker drives both, and one **Print…**
+covers everything.
+
+**Map**: a map of the dining room, one tab per open section (with the seated, not seated and
+empty-seat counts beside them). The map, the Room Designer and the
 sheet previews scale to fit the window, so nothing needs scrolling.
 
 - Click a **+** on an empty seat to seat someone. The picker lists who's not seated yet.
 - Drag a name onto another seat to move them. Drop it on someone else to swap.
 - Click a name to see **Seat details**: their drinks for this meal, chair and notes.
-- A red **!** before a name means they have allergies or notes (shown in the app only, not on the server sheets).
 - **Not seated** lists who's coming but has no seat. Drag a name onto a seat, or click it
   and then a seat.
-- The header counts who's seated, who isn't, and the empty seats.
+
+**Setup / Server tabs**:
+
+- **For** a day (Server tabs only): today (the default) or one of the next six days. Anyone not here
+  that day prints as an empty seat; the day shows top right. The Setup sheet is for every day.
+- Each sheet is shown as the whole page, exactly as it prints.
+
+**Print…** opens the Print window: every meal's pages (its seating map, one landscape Letter page per
+section, then its Setup and Server sheets), grouped under Breakfast, Dinner and
+  Supper, each with a tick box (the meal on screen starts ticked: its map pages from the Map tab, its sheets from a sheet tab; a meal's heading ticks or
+  unticks all of it, and All / None covers every meal) and a large preview of the one you click (‹ › to step through; an unticked page shows faded).
+  **Print** hands the ticked pages to the system print dialog, which also saves as PDF. The setup
+  sheet prints on 11×17 and the others on Letter, so the app opens one print dialog per paper
+  size. The Meal Plan's Print and an event's Cancellations & additions, Resident sheet and Setup & server sheets open the same window.
+
+The printed seating map leaves off the empty-seat marks and anyone gone until further notice;
+the screen still shows both. Every sheet keeps its drawing at least 0.3" from the left and right edges (and the 11 × 17 setup
+sheets ¼" or more from the bottom): most office printers can't print closer, and Windows prints at
+actual size, so anything nearer the edge is clipped.
 
 ### Residents
 
@@ -145,25 +167,6 @@ they aren't. The header has the month, the week and the legend of codes (✓ eat
 S.T. sick tray, N.N. nursing notified, SL sack lunch, RT room tray). **‹ ›** changes the week,
 and **Print** opens the print dialog. Who's on the plan is set on each resident's card.
 
-### Setup & Drinks
-
-- **For** a day (Server sheets): today (the default) or one of the next six days. Anyone not here
-  that day prints as an empty seat; the day shows top right. The Setup sheet is for every day.
-- Every sheet for the meal, one tab each (Setup, Server 1 2 3), shown as the whole page, exactly
-  as it prints.
-- **Print…** opens the Print window: every meal's pages, grouped under Breakfast, Dinner and
-  Supper, each with a tick box (the meal on screen starts ticked; a meal's heading ticks or
-  unticks all of it, and All / None covers every meal) and a large preview of the one you click (‹ › to step through; an unticked page shows faded).
-  **Print** hands the ticked pages to the system print dialog, which also saves as PDF. The setup
-  sheet prints on 11×17 and the others on Letter, so the app opens one print dialog per paper
-  size. The Meal Plan's Print and an event's Cancellations & additions, Resident sheet and Setup & server sheets open the same window.
-
-The Seating screen's **Print…** prints that meal's everyday seating map, one landscape Letter page per
-section (all ticked). The printout leaves off the empty-seat marks and anyone gone until further notice;
-the screen still shows both. Every sheet keeps its drawing at least 0.3" from the left and right edges (and the 11 × 17 setup
-sheets ¼" or more from the bottom): most office printers can't print closer, and Windows prints at
-actual size, so anything nearer the edge is clipped.
-
 ### Events
 
 Thanksgiving, Christmas and the like, each with its own guest list and seating. The guest list
@@ -182,7 +185,7 @@ guests moves (to an empty table if there is one) and the tablemates stay. If no 
 party, residents sitting on their own give up a table big enough (moving together if a table has room
 for them all) rather than the party being squeezed in. A party sits side by side with the host in the
 middle and guests either side, around the host's own seat when they stay at their table, and on the map
-each guest's seat shows **+1** (a second one **+2**) above their resident's name, in italics on a tinted seat beside them. A table switched to **Seat last** in the Room
+each guest's seat shows **+1** (a second one **+2**) beside their resident's name, on the side away from the table, in italics on a tinted seat beside them. A table switched to **Seat last** in the Room
 Designer (it shows SEAT LAST on the seating maps) gets nobody moved or added to it while any other table
 has room; those whose own seat is there keep it. A table switched to **Closed** (greyed, CLOSED on the maps)
 gets nobody at all, except someone placed there by hand, and those whose seat is there move within their section.
@@ -334,7 +337,7 @@ src/
                  repo (rows → domain objects), resident import
   domain/        Pure model and rules: types, sites/meals, room geometry, labels, palette
   state/         Store (load, save, undo), actions per area, backups, updates
-  screens/       One folder per screen: seating, residents, designer, view, print, settings
+  screens/       One folder per screen: seating, residents, designer, events, mealplan, settings
   sheets/        Sheet geometry and rendering shared by View, Print preview and paper
   shell/         Top bar, meal strip, native menu bar
   ui/            Small shared components (dialogs, switches)

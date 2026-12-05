@@ -176,7 +176,7 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
                   </svg>
                 )}
                 {lab.tag ? (
-                  <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1, gap: 1, minWidth: 0, maxWidth: '100%', fontStyle: 'italic' }}>
+                  <span style={{ display: 'flex', flexDirection: lab.tagBelow ? 'column-reverse' : 'column', alignItems: 'center', lineHeight: 1, gap: 1, minWidth: 0, maxWidth: '100%', fontStyle: 'italic' }}>
                     <span style={{ fontSize: tagSize(lab.fontSize), fontWeight: 700, color: '#92400E' }}>{lab.tag}</span>
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{lab.name}</span>
                   </span>

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
+import type { AppData } from '../../db/repo';
 import { seatLabel } from '../../domain/labels';
 import { fullName, isGone, type Resident } from '../../domain/model';
 import { seatCount } from '../../domain/tables';
@@ -12,17 +13,127 @@ import { cropOf, frameCrop, detailFacts, detailRows, mealRoster, parseSeatKey, p
 import { GoneTag, NotSeatedList } from './NotSeatedList';
 import { SeatRoomView } from './SeatRoomView';
 import { MAP_PAGE, SeatingMapPage } from './SeatingMapPage';
-import { PrintDialog } from '../../sheets/PrintDialog';
-import { sheetDay } from '../../sheets/useSheets';
+import { SheetView, ViewTabs } from './SheetView';
+import { PrintDialog, type PrintItem } from '../../sheets/PrintDialog';
+import { PAGE } from '../../sheets/model';
+import { SheetPage } from '../../sheets/SheetPage';
+import { sheetDay, useAllSheets } from '../../sheets/useSheets';
+import { PrintIcon } from '../../shell/icons';
+import type { MealOpening, Site } from '../../domain/sites';
 
-export function SeatingScreen({ site, meal, opening, onMeal, onResident, navigate }: ScreenProps) {
+// Seating: the room map for a meal (seat people, move them, see who's waiting) and, on the tabs
+// beside it, that meal's setup and server sheets exactly as they print. One meal picker drives both,
+// and one Print… offers every meal's seating maps and sheets.
+
+/** Ctrl/⌘+P sends this so the Seating screen opens its Print window. */
+export const OPEN_PRINT = 'be-open-print';
+
+export function SeatingScreen(props: ScreenProps) {
+  const { site, meal, opening, onMeal } = props;
+  const data = useStore((s) => s.data);
+  // The day the server sheets are for: today, or one of the next six days. Anyone gone that weekday prints empty.
+  const [dayOffset, setDayOffset] = useState(0);
+  const today = new Date();
+  const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset);
+  const all = useAllSheets(site, day);
+  const { sheets, page } = all.find((m) => m.meal === meal) ?? all[0]!;
+  const [tab, setTab] = useState('map');
+  const sheet = tab === 'map' ? null : (sheets.find((s) => s.key === tab) ?? sheets[0]!);
+  // Kept here so going to a sheet and back returns to the same section.
+  const [section, setSection] = useState(opening.sections[0]?.section ?? 1);
+
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    const open = () => setPrinting(true);
+    window.addEventListener(OPEN_PRINT, open);
+    return () => window.removeEventListener(OPEN_PRINT, open);
+  }, []);
+  const mapKey = (m: string) => `${m}-map-`;
+
+  const head = (
+    <>
+      <h1 className="h1" style={{ marginRight: 4 }}>
+        Seating
+      </h1>
+      <Segmented label="Meal" options={site.meals.map((m) => ({ value: m.meal, label: m.meal }))} value={meal} onChange={onMeal} />
+      <ViewTabs sheets={sheets} value={sheet?.key ?? 'map'} onChange={setTab} />
+      <div style={{ flex: '1 1 0' }} />
+      {/* The setup sheet is for every day (it marks who's gone), so the day only applies to the server sheets. */}
+      {sheet && sheet.kind !== 'setup' && (
+        <select
+          aria-label="Sheets for"
+          title="The day the sheets are for: anyone gone that day prints as an empty seat"
+          value={dayOffset}
+          onChange={(ev) => setDayOffset(Number(ev.target.value))}
+          style={{ height: 36, padding: '0 10px', border: '1px solid #D1D5DB', borderRadius: 8, fontSize: 13.5, fontFamily: 'inherit', color: '#111827', background: '#FFFFFF' }}
+        >
+          {Array.from({ length: 7 }, (_, i) => {
+            const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+            return (
+              <option key={i} value={i}>
+                {i === 0 ? `Today · ${sheetDay(d)}` : i === 1 ? `Tomorrow · ${sheetDay(d)}` : sheetDay(d)}
+              </option>
+            );
+          })}
+        </select>
+      )}
+      <button type="button" className="btn primary" aria-haspopup="dialog" onClick={() => setPrinting(true)}>
+        <PrintIcon size={17} />
+        Print…
+      </button>
+      {printing && (
+        <PrintDialog
+          title="Print"
+          subtitle={`Server sheets for ${sheetDay(day)}`}
+          // Every meal's pages, grouped by meal: its seating map (a page per section), then its sheets.
+          // The meal on screen starts ticked: its map from the map, its sheets from a sheet.
+          items={all.flatMap((m) => [
+            ...mapPrintItems(data, site, site.meals.find((o) => o.meal === m.meal)!, mapKey(m.meal)),
+            ...m.sheets.map((s) => ({ key: `${m.meal}-${s.key}`, group: m.meal, label: s.printLabel, sub: s.sub, ...PAGE[s.paper], render: () => <SheetPage page={m.page(s)} shadow={false} /> })),
+          ])}
+          startOn={(i) => i.group === meal && i.key.startsWith(mapKey(meal)) === !sheet}
+          onClose={() => setPrinting(false)}
+        />
+      )}
+    </>
+  );
+  return sheet ? <SheetView head={head} page={page(sheet)} /> : <SeatMap {...props} head={head} section={section} onSection={setSection} />;
+}
+
+/** A meal's seating map as printed pages, one per section (anyone gone until further notice left off). */
+function mapPrintItems(data: AppData, site: Site, opening: MealOpening, keyPrefix: string): PrintItem[] {
+  const meal = opening.meal;
+  const layoutId = data.layouts.find((l) => l.siteId === site.id && l.active)?.id;
+  const roster = mealRoster(data.residents, data.seating, site.id, meal);
+  const tabs = opening.sections;
+  return tabs.map((t) => {
+    const tables = data.tables.filter((x) => x.layoutId === layoutId && x.section === t.section);
+    const seated = tables.flatMap((x) => Array.from({ length: seatCount(x.shape) }, (_, i) => roster.bySeat.get(seatKey(x.id, i)))).filter((r) => r && !isGone(r)).length;
+    return {
+      key: `${keyPrefix}${t.section}`,
+      group: meal,
+      label: tabs.length > 1 ? `Seating map · ${t.label}` : 'Seating map',
+      sub: `${seated} seated`,
+      ...MAP_PAGE,
+      render: () => (
+        <SeatingMapPage
+          tables={tables}
+          occupant={(k) => roster.bySeat.get(k) ?? null}
+          title={`${meal} seating${tabs.length > 1 ? ` · ${t.label}` : ''}`}
+          right={`Printed ${sheetDay(new Date())}`}
+        />
+      ),
+    };
+  });
+}
+
+function SeatMap({ site, meal, opening, onResident, navigate, head, section: sectionPick, onSection: setSection }: ScreenProps & { head: ReactNode; section: number; onSection: (s: number) => void }) {
   const data = useStore((s) => s.data);
   // Card padding + page padding below the map.
   const [wrapRef, fit] = useFitBox<HTMLDivElement>(40);
   const wrapW = fit.w;
 
   const tabs = opening.sections;
-  const [sectionPick, setSection] = useState(tabs[0]?.section ?? 1);
   // Keep the pick valid when the meal changes (e.g. Dinner S3 → Breakfast).
   const section = tabs.some((t) => t.section === sectionPick) ? sectionPick : (tabs[0]?.section ?? 1);
 
@@ -31,7 +142,6 @@ export function SeatingScreen({ site, meal, opening, onMeal, onResident, navigat
   const cur = ui.meal === meal ? ui : { meal, sel: null, pop: null, pick: null };
   const setCur = (p: Partial<typeof cur>) => setUi({ ...cur, ...p, meal });
   const [popQ, setPopQ] = useState('');
-  const [printing, setPrinting] = useState(false);
 
   const layoutId = data.layouts.find((l) => l.siteId === site.id && l.active)?.id;
   const openTables = useMemo(
@@ -110,19 +220,10 @@ export function SeatingScreen({ site, meal, opening, onMeal, onResident, navigat
 
   return (
     <div className="row-wrap">
-      <section className="card" style={{ flex: '999 1 720px', minWidth: 0, padding: '16px 14px' }}>
-        {/* One compact row (title, counts, section tabs) leaves the rest of the card to the map. */}
+      <section className="card" style={{ flex: '999 1 720px', minWidth: 0, padding: '10px 12px' }}>
+        {/* The screen's header row (title, meal, view tabs, Print…), then the sections and counts. */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px', marginBottom: 8 }}>{head}</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', marginBottom: 10 }}>
-          <h1 className="h1">Seating</h1>
-          <Segmented label="Meal" options={site.meals.map((m) => ({ value: m.meal, label: m.meal }))} value={meal} onChange={onMeal} />
-          <span style={{ fontSize: 13, color: '#4B5563' }}>
-            {nSeated} seated · {roster.waiting.length} not seated · {totalSeats - nSeated} empty seats
-            {nAway > 0 && <span title="Gone until further notice: their seats are kept but print empty"> · {nAway} gone</span>}
-          </span>
-          <div style={{ flex: '1 1 0' }} />
-          <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setPrinting(true)} title="This meal's seating map, one page per section">
-            Print…
-          </button>
           <Segmented
             label="Section"
             role="tablist"
@@ -133,32 +234,11 @@ export function SeatingScreen({ site, meal, opening, onMeal, onResident, navigat
               setCur({ sel: null, pop: null });
             }}
           />
+          <span style={{ fontSize: 13, color: '#4B5563' }}>
+            {nSeated} seated · {roster.waiting.length} not seated · {totalSeats - nSeated} empty seats
+            {nAway > 0 && <span title="Gone until further notice: their seats are kept but print empty"> · {nAway} gone</span>}
+          </span>
         </div>
-        {printing && (
-          <PrintDialog
-            title="Print seating"
-            subtitle={`${meal} · everyday seating`}
-            items={tabs.map((t) => ({
-              key: String(t.section),
-              label: `${meal} · ${t.label}`,
-              // Those who print: anyone gone until further notice is left off the page.
-              sub: `${openTables
-                .filter((x) => x.section === t.section)
-                .flatMap((x) => Array.from({ length: seatCount(x.shape) }, (_, i) => roster.bySeat.get(seatKey(x.id, i))))
-                .filter((r) => r && !isGone(r)).length} seated`,
-              ...MAP_PAGE,
-              render: () => (
-                <SeatingMapPage
-                  tables={openTables.filter((x) => x.section === t.section)}
-                  occupant={(k) => roster.bySeat.get(k) ?? null}
-                  title={`${meal} seating${tabs.length > 1 ? ` · ${t.label}` : ''}`}
-                  right={`Printed ${sheetDay(new Date())}`}
-                />
-              ),
-            }))}
-            onClose={() => setPrinting(false)}
-          />
-        )}
         {pickRes && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10, padding: '8px 12px', borderRadius: 8, background: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: 14, color: '#1E3A8A' }}>
             <span style={{ flex: 1 }}>

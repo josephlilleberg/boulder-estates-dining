@@ -7,10 +7,9 @@ import { EventsScreen } from './screens/events/EventsScreen';
 import { DesignerScreen } from './screens/designer/DesignerScreen';
 import { MealPlanScreen } from './screens/mealplan/MealPlanScreen';
 import { ResidentsScreen } from './screens/residents/ResidentsScreen';
-import { SeatingScreen } from './screens/seating/SeatingScreen';
+import { OPEN_PRINT, SeatingScreen } from './screens/seating/SeatingScreen';
 import { SettingsScreen } from './screens/settings/SettingsScreen';
 import type { ScreenProps } from './screens/types';
-import { OPEN_PRINT, ViewScreen } from './screens/view/ViewScreen';
 import { getStore, useStore } from './state/store';
 import { UndoToast } from './ui/toast';
 
@@ -19,7 +18,6 @@ const SCREEN_COMPONENTS: Record<Screen, (p: ScreenProps) => JSX.Element> = {
   residents: ResidentsScreen,
   mealplan: MealPlanScreen,
   designer: DesignerScreen,
-  view: ViewScreen,
   events: EventsScreen,
   settings: SettingsScreen,
 };
@@ -60,8 +58,8 @@ export function App() {
         void getStore().undoLast().catch(() => {});
       } else if (k === 'p') {
         e.preventDefault();
-        setScreen('view');
-        // The Setup & Drinks screen opens its Print window when asked (it may be mounting just now).
+        setScreen('seating');
+        // The Seating screen opens its Print window when asked (it may be mounting just now).
         window.setTimeout(() => window.dispatchEvent(new Event(OPEN_PRINT)), 50);
       } else if (k === 'f') {
         e.preventDefault();

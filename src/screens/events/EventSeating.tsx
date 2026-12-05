@@ -18,13 +18,13 @@ import { dropTargetAt, SeatRoomView } from '../seating/SeatRoomView';
 // An event's seating map, with a side panel: who's selected, who isn't seated yet, and what's
 // changed from everyday seating. "Arrange seats" lays everyone out (see domain/arrange.ts). Drag a
 // name onto a seat (or a table, to sit wherever there's room); moved people are pinned, so arranging
-// again works around them. A guest's seat shows "+1" ("+2") above their resident's name, in italics on a tinted seat.
+// again works around them. A guest's seat shows "+1" ("+2") by their resident's name, on the side away from the table, in italics on a tinted seat.
 // Print… prints the map, one landscape Letter page per section.
 
 const GUEST = 'guest:';
 /** "Alma's guest", "Alma's guest 2": we don't know guests' names, so each is named for their resident. */
 const guestName = (host: Resident, g: number) => `${host.nickname || host.first}'s guest${g > 1 ? ` ${g}` : ''}`;
-/** On the map a guest is their resident under a guest id, drawn as "+1" above the resident's name. */
+/** On the map a guest is their resident under a guest id, drawn as "+1" by the resident's name. */
 const guestOf = (host: Resident, g: number): Resident => ({ ...host, id: `${GUEST}${host.id}:${g}`, notes: [] });
 const guestTag = (r: Resident) => (r.id.startsWith(GUEST) ? `+${r.id.slice(r.id.lastIndexOf(':') + 1)}` : null);
 /** The map's ids back to a person: a resident's id, or "guest:<host id>:<n>". */

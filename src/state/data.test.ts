@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from '../db/migrate';
 import { sqljsDb } from '../db/sqljsDb';
 import type { Db } from '../db/types';
-import { clearSeat, seatResident, setAttendance, type SeatRef } from './actions';
+import { backToOwnSeat, clearSeat, moveForNow, seatResident, setAttendance, type SeatRef } from './actions';
+import { mealRoster, seatKey } from '../screens/seating/model';
+import { occupantFor } from '../sheets/pages';
 import { Store } from './store';
 
 const L = FIXTURE;
@@ -132,6 +134,61 @@ describe('rules and undo', () => {
     await store.change('Move', seatResident(dinner(freeTable.id, seat), a.residentId));
     expect(store.get().data.seating.filter((s) => s.meal === 'Dinner' && s.residentId === a.residentId)).toHaveLength(1);
     expect(at(dinner(a.tableId, a.seat))).toBeUndefined();
+  });
+
+  /** A free Dinner seat in section 1 (no one's own seat, no one there for now). */
+  const freeSeat = (skip = new Set<string>()) => {
+    const d = store.get().data;
+    const taken = new Set(d.seating.filter((s) => s.meal === 'Dinner').flatMap((s) => [`${s.tableId}|${s.seat}`, ...(s.temp ? [`${s.temp.tableId}|${s.temp.seat}`] : [])]));
+    for (const t of d.tables.filter((x) => x.section === 1)) for (const i of [0, 1, 2, 3]) if (!taken.has(`${t.id}|${i}`) && !skip.has(`${t.id}|${i}`)) return dinner(t.id, i);
+    throw new Error('no free seat');
+  };
+
+  it('moving for now keeps their own seat held; nobody else can be seated there; back to own seat ends it', async () => {
+    const a = someSeated();
+    const target = freeSeat();
+    await store.change('For now', moveForNow(a.residentId, target));
+    expect(seatOf(a.residentId)).toMatchObject({ tableId: a.tableId, seat: a.seat, temp: { tableId: target.tableId, seat: target.seat } });
+    // The held seat isn't free, and neither is the seat they have for now.
+    const b = store.get().data.seating.find((s) => s.meal === 'Dinner' && s.residentId !== a.residentId)!;
+    await expect(store.change('Seat', seatResident(dinner(a.tableId, a.seat), b.residentId))).rejects.toThrow(/held/);
+    await expect(store.change('Seat', seatResident(target, b.residentId))).rejects.toThrow(/for now/);
+    // Sheets and the map see them at the temporary seat; their own seat prints empty.
+    const d = store.get().data;
+    const roster = mealRoster(d.residents, d.seating, 'BE', 'Dinner');
+    expect(roster.bySeat.get(seatKey(target.tableId, target.seat))?.id).toBe(a.residentId);
+    expect(roster.held.get(seatKey(a.tableId, a.seat))?.id).toBe(a.residentId);
+    expect(occupantFor(d, 'BE', 'Dinner', 'all')(a.tableId, a.seat)).toBeNull();
+
+    await store.change('Back', backToOwnSeat(a.residentId, 'BE', 'Dinner'));
+    expect(seatOf(a.residentId)?.temp).toBeUndefined();
+  });
+
+  it('keeping the temporary seat lets their own seat go; clearing their seat ends a temporary move', async () => {
+    const a = someSeated();
+    const target = freeSeat();
+    await store.change('For now', moveForNow(a.residentId, target));
+    await store.change('Keep', seatResident(target, a.residentId));
+    expect(seatOf(a.residentId)).toMatchObject({ tableId: target.tableId, seat: target.seat });
+    expect(seatOf(a.residentId)?.temp).toBeUndefined();
+    expect(at(dinner(a.tableId, a.seat))).toBeUndefined();
+
+    const next = freeSeat();
+    await store.change('For now', moveForNow(a.residentId, next));
+    await store.change('Clear', clearSeat(target));
+    expect(seatOf(a.residentId)).toBeUndefined();
+  });
+
+  it('logs each seating change, and undo takes the line back', async () => {
+    const a = someSeated();
+    const target = freeSeat();
+    const n = store.get().data.seatLog.length;
+    await store.change('Move', seatResident(target, a.residentId));
+    expect(store.get().data.seatLog).toHaveLength(n + 1);
+    expect(store.get().data.seatLog[0]).toMatchObject({ siteId: 'BE', meal: 'Dinner' });
+    expect(store.get().data.seatLog[0]!.text).toMatch(/^Moved .+ from .*Table \d+ to .*Table \d+$/);
+    await store.undoLast();
+    expect(store.get().data.seatLog).toHaveLength(n);
   });
 
   it('undoes many steps in reverse order and keeps at least 50', async () => {

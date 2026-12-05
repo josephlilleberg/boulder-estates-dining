@@ -78,6 +78,10 @@ export interface SeatLabel {
   guest?: boolean;
   /** A guest's number ("+1"), drawn small beside the name of the resident they came with, on the side away from the table. */
   tag?: string;
+  /** An own seat held while its resident sits elsewhere for now: their name, greyed (not where they are). */
+  held?: boolean;
+  /** Sitting here for now (their own seat is held). */
+  temp?: boolean;
   /** The tag goes under the name: the seat's text was turned the right way up, so "up" faces the table (seats below a table). */
   tagBelow?: boolean;
   l: number;
@@ -130,6 +134,8 @@ export function seatRoom(
   nameOf: (r: Resident) => string = shortName,
   /** "+1" when a resident's guest sits here (event seating), else null. */
   guestTag: (r: Resident) => string | null = () => null,
+  /** Everyday seating: own seats held for someone sitting elsewhere for now, and the seats they sit at for now. */
+  marks?: { held: (k: SeatKey) => Resident | null; temp: (k: SeatKey) => boolean },
 ): SeatRoom {
   const ox = crop?.x0 ?? 0;
   const oy = crop?.y0 ?? 0;
@@ -161,7 +167,8 @@ export function seatRoom(
     const geom = seatGeom(t.shape);
     seatPoints(t).forEach((p, i) => {
       const key = seatKey(t.id, i);
-      const r = occupant(key);
+      const holder = marks?.held(key) ?? null;
+      const r = occupant(key) ?? holder;
       const sx = (p.x - ox) * sc;
       const sy = (p.y - oy) * sc;
       // Text faces the table; seats that would read upside down flip.
@@ -183,6 +190,8 @@ export function seatRoom(
           name,
           guest: tag ? true : undefined,
           tag,
+          held: holder && r === holder ? true : undefined,
+          temp: marks?.temp(key) || undefined,
           l: lx - hwX,
           t: ly - hh,
           w: hwX * 2,
@@ -229,10 +238,12 @@ const byLastName = (a: Resident, b: Resident) => (a.last + a.first).localeCompar
 export interface MealRoster {
   /** Comes to this meal and not archived. */
   coming: Resident[];
-  /** residentId → seat. */
+  /** residentId → their own seat (with `temp` when they sit elsewhere for now). */
   seatOf: Map<string, SeatAssignment>;
-  /** seat → resident. */
+  /** seat → who sits there now (a temporary seat counts; a held seat doesn't). */
   bySeat: Map<SeatKey, Resident>;
+  /** Own seats held while their resident sits elsewhere for now. */
+  held: Map<SeatKey, Resident>;
   waiting: Resident[];
 }
 
@@ -241,14 +252,19 @@ export function mealRoster(residents: Resident[], seating: SeatAssignment[], sit
   const byId = new Map(coming.map((r) => [r.id, r]));
   const seatOf = new Map<string, SeatAssignment>();
   const bySeat = new Map<SeatKey, Resident>();
+  const held = new Map<SeatKey, Resident>();
   for (const s of seating) {
     const r = s.siteId === siteId && s.meal === meal ? byId.get(s.residentId) : undefined;
     if (!r) continue;
     seatOf.set(r.id, s);
-    bySeat.set(seatKey(s.tableId, s.seat), r);
+    // Moved for now: they sit at the temporary seat, and their own seat is held (empty, but theirs).
+    if (s.temp) {
+      bySeat.set(seatKey(s.temp.tableId, s.temp.seat), r);
+      held.set(seatKey(s.tableId, s.seat), r);
+    } else bySeat.set(seatKey(s.tableId, s.seat), r);
   }
   // Anyone on the meal plan can be seated, gone residents included (their seat is kept for them).
-  return { coming, seatOf, bySeat, waiting: coming.filter((r) => !seatOf.has(r.id)) };
+  return { coming, seatOf, bySeat, held, waiting: coming.filter((r) => !seatOf.has(r.id)) };
 }
 
 export interface PickerList {

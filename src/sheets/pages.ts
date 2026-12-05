@@ -112,8 +112,9 @@ export function occupantFor(data: Pick<AppData, 'residents' | 'seating'> & Parti
   return (tableId, seat) => {
     const res = r.bySeat.get(seatKey(tableId, seat));
     // Gone (until further notice, or on this weekday): the seat is theirs but prints empty.
-    // 'all': everyone seated, gone or not (the setup sheet marks them instead).
-    const gone = res && weekday !== 'all' && (weekday === undefined ? isGone(res) : goneOn(res, weekday));
+    // 'all' (the setup sheet, reused day to day): only those gone until further notice print empty;
+    // part-timers are there, marked with the days they come.
+    const gone = res && (weekday === 'all' || weekday === undefined ? isGone(res) : goneOn(res, weekday));
     return res && !gone ? inOrder(res) : null;
   };
 }

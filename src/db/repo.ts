@@ -1,4 +1,4 @@
-import type { AttendeeStatus, Beverage, DiningEvent, BeverageKind, ExtraOption, Chair, DiningTable, Layout, MealPrefs, Portion, Resident, SeatAssignment, Shape } from '../domain/model';
+import type { AttendeeStatus, Beverage, DiningEvent, BeverageKind, ExtraOption, Chair, DiningTable, Layout, MealPrefs, Portion, Resident, SeatAssignment, SeatLogEntry, Shape } from '../domain/model';
 import type { MealName, Site, SiteId } from '../domain/sites';
 import type { Db } from './types';
 
@@ -13,6 +13,8 @@ export interface AppData {
   extraOptions: ExtraOption[];
   residents: Resident[];
   seating: SeatAssignment[];
+  /** Seating changes from the last 60 days, newest first. */
+  seatLog: SeatLogEntry[];
   /** Special events, newest first. */
   events: DiningEvent[];
   settings: Record<string, string>;
@@ -21,7 +23,7 @@ export interface AppData {
 const bool = (v: unknown) => v === 1 || v === true;
 
 export async function loadAll(db: Db): Promise<AppData> {
-  const [sites, meals, sections, layouts, tables, bevs, ware, xopts, res, notes, att, prefs, drinks, extras, seats, meta, plan, events, attendees, eventSeats] = await Promise.all([
+  const [sites, meals, sections, layouts, tables, bevs, ware, xopts, res, notes, att, prefs, drinks, extras, seats, meta, plan, events, attendees, eventSeats, log] = await Promise.all([
     db.select<{ id: SiteId; name: string; enabled: number }>(`SELECT * FROM site ORDER BY sort`),
     db.select<{ site_id: SiteId; meal: MealName }>(`SELECT * FROM site_meal ORDER BY site_id, sort`),
     db.select<{ site_id: SiteId; meal: MealName; section: number; label: string }>(`SELECT * FROM meal_section ORDER BY site_id, meal, sort`),
@@ -42,12 +44,13 @@ export async function loadAll(db: Db): Promise<AppData> {
       `SELECT * FROM drink ORDER BY resident_id, meal, sort`,
     ),
     db.select<{ id: string; resident_id: string; meal: MealName; name: string; variant: string | null; backup: string | null; count: number }>(`SELECT * FROM extra ORDER BY resident_id, meal, sort`),
-    db.select<{ site_id: SiteId; meal: MealName; table_id: string; seat: number; resident_id: string }>(`SELECT * FROM seating ORDER BY site_id, meal, table_id, seat`),
+    db.select<{ site_id: SiteId; meal: MealName; table_id: string; seat: number; resident_id: string; temp_table_id: string | null; temp_seat: number | null }>(`SELECT * FROM seating ORDER BY site_id, meal, table_id, seat`),
     db.select<{ key: string; value: string }>(`SELECT * FROM meta`),
     db.select<{ resident_id: string; meal: MealName }>(`SELECT p.* FROM meal_plan p JOIN site_meal m ON m.meal = p.meal JOIN resident r ON r.id = p.resident_id AND r.site_id = m.site_id ORDER BY p.resident_id, m.sort`),
     db.select<{ id: string; site_id: SiteId; name: string; date: string; meal: MealName }>(`SELECT * FROM event ORDER BY date DESC, name`),
     db.select<{ event_id: string; resident_id: string; added: number; status: AttendeeStatus; guests: number; listed: number | null; family: string | null }>(`SELECT * FROM event_attendee`),
     db.select<{ event_id: string; table_id: string; seat: number; resident_id: string; guest: number; pinned: number }>(`SELECT * FROM event_seat ORDER BY event_id, table_id, seat`),
+    db.select<{ id: string; at: string; site_id: SiteId; meal: MealName; text: string }>(`SELECT * FROM seat_log WHERE at >= ? ORDER BY at DESC`, [new Date(Date.now() - 60 * 864e5).toISOString()]),
   ]);
 
   const activeTables = tables.map((t): DiningTable => ({ id: t.id, layoutId: t.layout_id, section: t.section, number: t.number, shape: t.shape, x: t.x, y: t.y, rotation: t.rotation, seatLast: !!t.seat_last, closed: !!t.closed }));
@@ -88,7 +91,8 @@ export async function loadAll(db: Db): Promise<AppData> {
     drinkware: ware.map((w) => ({ siteId: w.site_id, name: w.name, sort: w.sort })),
     extraOptions: xopts.map((x) => ({ siteId: x.site_id, name: x.name, variants: x.variants ? x.variants.split('|') : [], allMeals: bool(x.all_meals), counted: bool(x.counted), sort: x.sort })),
     residents: [...byId.values()],
-    seating: seats.map((s) => ({ siteId: s.site_id, meal: s.meal, tableId: s.table_id, seat: s.seat, residentId: s.resident_id })),
+    seating: seats.map((s) => ({ siteId: s.site_id, meal: s.meal, tableId: s.table_id, seat: s.seat, residentId: s.resident_id, ...(s.temp_table_id != null && s.temp_seat != null ? { temp: { tableId: s.temp_table_id, seat: s.temp_seat } } : {}) })),
+    seatLog: log.map((l) => ({ id: l.id, at: l.at, siteId: l.site_id, meal: l.meal, text: l.text })),
     events: events.map((e) => ({
       id: e.id,
       siteId: e.site_id,

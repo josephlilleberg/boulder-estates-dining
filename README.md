@@ -89,6 +89,11 @@ sheet previews scale to fit the window, so nothing needs scrolling.
 
 - Click a **+** on an empty seat to seat someone. The picker lists who's not seated yet.
 - Drag a name onto another seat to move them. Drop it on someone else to swap.
+- **Move for now** (in Seat details) seats someone somewhere else temporarily. They show on a light
+  blue seat there, and their own seat stays theirs: it shows their name greyed ("held"), and no one else can be
+  seated in it. **Back to own seat** ends it, **Keep this seat** makes the new seat theirs (letting the
+  old one go), and **Move again** moves them somewhere else for now. Sheets show them where they sit
+  for now; their own seat prints empty.
 - Click a name to see **Seat details**: their drinks for this meal, chair and notes.
 - **Not seated** lists who's coming but has no seat. Drag a name onto a seat, or click it
   and then a seat.
@@ -99,18 +104,21 @@ sheet previews scale to fit the window, so nothing needs scrolling.
   that day prints as an empty seat; the day shows top right. The Setup sheet is for every day.
 - Each sheet is shown as the whole page, exactly as it prints.
 
-**Print…** opens the Print window: every meal's pages (its seating map, one landscape Letter page per
-section, then its Setup and Server sheets), grouped under Breakfast, Dinner and
-  Supper, each with a tick box (the meal on screen starts ticked: its map pages from the Map tab, its sheets from a sheet tab; a meal's heading ticks or
+**Print…** opens the Print window: every meal's Setup and Server sheets, then its **Seating changes**
+(the dining room's change log: every seat, move, swap, clear and temporary move from the last 7 days,
+newest first, on landscape Letter), grouped under Breakfast, Dinner and
+  Supper, each with a tick box (the meal on screen starts with its sheets ticked; tick Seating changes to add it; a meal's heading ticks or
   unticks all of it, and All / None covers every meal) and a large preview of the one you click (‹ › to step through; an unticked page shows faded).
   **Print** hands the ticked pages to the system print dialog, which also saves as PDF. The setup
   sheet prints on 11×17 and the others on Letter, so the app opens one print dialog per paper
   size. The Meal Plan's Print and an event's Cancellations & additions, Resident sheet and Setup & server sheets open the same window.
 
-The printed seating map leaves off the empty-seat marks and anyone gone until further notice;
-the screen still shows both. Every sheet keeps its drawing at least 0.3" from the left and right edges (and the 11 × 17 setup
+The everyday seating map isn't printed. The setup sheet leaves off anyone gone until further notice
+(their seat prints empty) and marks part-timers with the days they come. Every sheet keeps its drawing at least 0.3" from the left and right edges (and the 11 × 17 setup
 sheets ¼" or more from the bottom): most office printers can't print closer, and Windows prints at
-actual size, so anything nearer the edge is clipped.
+actual size, so anything nearer the edge is clipped. If page numbers, a date or a web address print
+in the corners, untick **Headers and footers** under **More settings** in the Windows print dialog
+(it remembers the choice).
 
 ### Residents
 
@@ -130,8 +138,8 @@ meal tabs (each showing On or Off) pick the meal, so the top bar's meal picker i
 - **Status:** **Active** (the default), **Here certain days** (pick the days they come) or **Gone
   until further notice** (long or unknown absences, like winter). Gone residents keep their seats
   and can still be seated: Seating shows them in a dashed box and the lists tag them "Gone" (or
-  "Here M–F"). The Setup sheet, reused every day, marks their seat with a dashed **Gone** chip or a
-  blue **Here M–F** chip; the Server sheets, for one day, print the seat empty on days they're not
+  "Here M–F"). The Setup sheet, reused every day, leaves gone residents off (their seat prints empty)
+  and marks part-timers with a blue **Here M–F** chip; the Server sheets, for one day, print the seat empty on days they're not
   here; they're left off new event guest lists for those days; the meal plan sheet says GONE.
   Archive is still for good.
 - **Every meal:** **Apt #**, **Diabetic diet** (highlights them on the meal plan sheet), chair
@@ -235,7 +243,7 @@ label shows what it will undo. The history is cleared when the app closes or aft
 | --- | --- | --- | --- |
 | **Setup** | 11×17 | Setting the tables | Every section on one page. At each seat, what's added to the usual setting (a glass and a coffee mug): **+Glass**, **+Juice**, **+To-Go**, **+Pitcher** (milk pitcher or hot water), one above the other with the drinkware nearest the table on every side, then the resident's **extras** in one yellow box outside them, one per line, always in the order of the Extras list in Settings (reorder it there with the up/down arrows; it starts Napkins, Soup Spoon, Butter, Jelly, Brown Sugar, Fruit), at full size; an extra with kinds shows its name and count with the kind bulleted underneath (Jelly ×2 / • Grape; a backup like “else Strawberry” stays on the resident card and isn't printed), fruit is just its kind (Banana), a bowl reads by its kind on one line (Cereal Bowl), and a line too long for the box carries on, indented (a count like ×2 stays with its word); the lines share a left edge and sit centred in the box. Every chip and box on a sheet is the same width (as wide as the sheet's longest line needs, 72–110 px) and the same type size, so each seat's stack lines up. The usual glass holds the first drink in a glass, or else RO water / the water glass. A seat with no coffee or tea gets a red dot on the table: take the mug away. On the table edge at each seat (bent along the edge on a round table), one length for every chair: a thin dark grey bar for an arm chair, light grey **Armless** (dark outline) for an armless chair, red **No chair** (take the chair away). The two word marks have softly rounded corners rather than round ends, so the words get the mark's whole length. Red is the only colour on the edge, and the words mean there's nothing to learn. Tables where anyone takes creamer are tinted. The key under the drawing reads as short instructions in three groups: **Chairs** (Arm chair, Armless chair, Remove chair), **Table** (Remove mug, Add creamer tray) and **Place setting** (+Glass: Add drinkware, +Extra: Add extras), every sample pill one size. Chips that crowd each other slide apart, judged by their shapes as drawn (so a table set at an angle keeps each seat's chips by its seat), and never back onto the chair marks. Tables slide apart sideways so neighbouring chips keep a clear gap; each section gets the width it needs. When the page has room to spare, everything (tables, chips and chair marks) is drawn up to 1.6× larger to fill it. A very full sheet is drawn smaller, with its rows spread down the page's whole height; tables always stay lined up in their rows (crowded neighbours only ever slide sideways). At **Breakfast** (one section) the setup sheet follows its server sheet's layout: the same tables in the same arrangement, spread across the full width of the 11 × 17 page, and like a server sheet drawn up to 1.6× larger (tables, chips and words) when the room has space to spare, always to the room's true scale. |
 | **Server** | Letter, one per section | Pouring drinks | Every seat keeps room for a name and two drinks, whether anyone sits there or not, so a sheet's proportions and size come from the room alone and never change with who's seated or what they drink: the stress tests show every table exactly where it always is (a table by the wall sits far enough in for them). At Breakfast, where the server and setup sheets share a layout, each seat also keeps room for two drink chips (+Glass, +Juice) and its chips are always a seat wide, so drinks never move anything there either. Tables in different rows only ever move apart up and down, so a table stays in the column of the one above it (Section 3's Table 4 stays under Table 2, even beside the angled Table 7, at the cost of that sheet being drawn a little smaller); tables in the same row slide apart sideways. The drawing has the whole page under the header; a section whose room has space to spare is drawn up to 1.6× larger (tables, names and drinks alike), and the tables keep their arrangement. Each resident's name with a pill for everything the server fills, all one width and always in the same order from the name: milk, juice, tea, other drinks (short names from Settings: Orange, Apple, Cranberry…), RO water is a small aqua **RO** pill (bent along the edge on a round table) on the table under the resident's name (it's rare, so the labels keep room for just two drinks). Hot water isn't on the server sheet: it comes in a pitcher, which the setup sheet adds. A dark band under each pill names what it goes in (GLASS, JUICE GLASS, TO-GO, PITCHER); tea's band says which tea instead (CHAMOMILE, BLACK, GREEN), since a mug isn't filled by the server. Half a glass or cup shows in the band: **½ GLASS**. Two of the same juice are poured together: one pill (Cranberry) with the cup it goes in (GLASS). Tables spread apart by what's actually at each seat, keeping a clear gap; a section too full for that is drawn smaller, every label by the same amount. |
-| **Setup & drinks** | 11×17, Supper only | Setting and pouring | Supper's one page, in place of its setup and server sheets. At each seat, from the table outward: the name, the drink pills (as on the server sheet), then the extras chips. A cup added to the usual setting (one glass, one mug) has a green **+** at the left of its band, in place of +Glass / +Juice chips; an extra glass for water is a **Water** pill. A red dot on the table means no mug. Chair pills on the table edge, the creamer tint, the key and the notes are all on it. Like a server sheet, a room with space to spare is drawn up to 1.6× larger, always to the room's true scale (a long notes list can take some of that back). |
+| **Setup & drinks** | 11×17, Supper only | Setting and pouring | Supper's one page, in place of its setup and server sheets. At each seat, from the table outward: the name, the drink pills (as on the server sheet), then the extras chips. Each drink pill names its cup on its band (no +Glass / +Juice chips); an extra glass for water is a **Water** pill. A red dot on the table means no mug. Chair pills on the table edge, the creamer tint, the key and the notes are all on it. Like a server sheet, a room with space to spare is drawn up to 1.6× larger, always to the room's true scale (a long notes list can take some of that back). |
 
 Each page's top right shows when anything on the sheets last changed (“Updated Nov 22, 2026”): any change to seating, residents or settings, or importing or restoring data; holiday events don't count, and Undo puts the old date back. There's no footer, so the drawing gets that room.
 

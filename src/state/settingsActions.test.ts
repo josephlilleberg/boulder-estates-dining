@@ -34,6 +34,9 @@ const PRE_V10 = [
   ...['listed', 'family'].map((c) => ({ sql: `ALTER TABLE event_attendee DROP COLUMN ${c}` })),
   ...['seat_last', 'closed'].map((c) => ({ sql: `ALTER TABLE dining_table DROP COLUMN ${c}` })),
   { sql: 'ALTER TABLE resident DROP COLUMN stays' },
+  { sql: 'DROP INDEX seating_temp' },
+  ...['temp_table_id', 'temp_seat'].map((c) => ({ sql: `ALTER TABLE seating DROP COLUMN ${c}` })),
+  { sql: 'DROP TABLE seat_log' },
 ];
 
 describe('Drinks: a new drink works without code changes', () => {

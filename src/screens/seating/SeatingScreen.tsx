@@ -1,36 +1,34 @@
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react';
-import type { AppData } from '../../db/repo';
 import { seatLabel } from '../../domain/labels';
 import { fullName, isGone, type Resident } from '../../domain/model';
 import { seatCount } from '../../domain/tables';
 import { Segmented } from '../../shell/Segmented';
 import { act } from '../../state/act';
-import { clearSeat, seatResident, type SeatRef } from '../../state/actions';
+import { backToOwnSeat, clearSeat, moveForNow, seatResident, type SeatRef } from '../../state/actions';
 import { useStore } from '../../state/store';
 import { useFitBox } from '../../ui/useFitBox';
 import type { ScreenProps } from '../types';
 import { cropOf, frameCrop, detailFacts, detailRows, mealRoster, parseSeatKey, pickerList, pickerPosition, seatingScale, seatKey, seatRoom, shortWhere, type SeatKey, type SeatLabel } from './model';
 import { GoneTag, NotSeatedList } from './NotSeatedList';
 import { SeatRoomView } from './SeatRoomView';
-import { MAP_PAGE, SeatingMapPage } from './SeatingMapPage';
 import { SheetView, ViewTabs } from './SheetView';
-import { PrintDialog, type PrintItem } from '../../sheets/PrintDialog';
+import { seatLogItems } from './SeatLogPage';
+import { PrintDialog } from '../../sheets/PrintDialog';
 import { PAGE } from '../../sheets/model';
 import { SheetPage } from '../../sheets/SheetPage';
 import { sheetDay, useAllSheets } from '../../sheets/useSheets';
 import { PrintIcon } from '../../shell/icons';
-import type { MealOpening, Site } from '../../domain/sites';
 
 // Seating: the room map for a meal (seat people, move them, see who's waiting) and, on the tabs
 // beside it, that meal's setup and server sheets exactly as they print. One meal picker drives both,
-// and one Print… offers every meal's seating maps and sheets.
+// and one Print… offers every meal's sheets.
 
 /** Ctrl/⌘+P sends this so the Seating screen opens its Print window. */
 export const OPEN_PRINT = 'be-open-print';
 
 export function SeatingScreen(props: ScreenProps) {
   const { site, meal, opening, onMeal } = props;
-  const data = useStore((s) => s.data);
+  const seatLog = useStore((s) => s.data.seatLog);
   // The day the server sheets are for: today, or one of the next six days. Anyone gone that weekday prints empty.
   const [dayOffset, setDayOffset] = useState(0);
   const today = new Date();
@@ -48,7 +46,6 @@ export function SeatingScreen(props: ScreenProps) {
     window.addEventListener(OPEN_PRINT, open);
     return () => window.removeEventListener(OPEN_PRINT, open);
   }, []);
-  const mapKey = (m: string) => `${m}-map-`;
 
   const head = (
     <>
@@ -85,46 +82,19 @@ export function SeatingScreen(props: ScreenProps) {
         <PrintDialog
           title="Print"
           subtitle={`Server sheets for ${sheetDay(day)}`}
-          // Every meal's pages, grouped by meal: its seating map (a page per section), then its sheets.
-          // The meal on screen starts ticked: its map from the map, its sheets from a sheet.
+          // Every meal's sheets, then its seating changes from the last week, grouped by meal; the meal
+          // on screen starts with its sheets ticked (the changes when asked). The seating map isn't printed.
           items={all.flatMap((m) => [
-            ...mapPrintItems(data, site, site.meals.find((o) => o.meal === m.meal)!, mapKey(m.meal)),
             ...m.sheets.map((s) => ({ key: `${m.meal}-${s.key}`, group: m.meal, label: s.printLabel, sub: s.sub, ...PAGE[s.paper], render: () => <SheetPage page={m.page(s)} shadow={false} /> })),
+            ...seatLogItems(seatLog, site.id, m.meal),
           ])}
-          startOn={(i) => i.group === meal && i.key.startsWith(mapKey(meal)) === !sheet}
+          startOn={(i) => i.group === meal && !i.key.includes('-log-')}
           onClose={() => setPrinting(false)}
         />
       )}
     </>
   );
   return sheet ? <SheetView head={head} page={page(sheet)} /> : <SeatMap {...props} head={head} section={section} onSection={setSection} />;
-}
-
-/** A meal's seating map as printed pages, one per section (anyone gone until further notice left off). */
-function mapPrintItems(data: AppData, site: Site, opening: MealOpening, keyPrefix: string): PrintItem[] {
-  const meal = opening.meal;
-  const layoutId = data.layouts.find((l) => l.siteId === site.id && l.active)?.id;
-  const roster = mealRoster(data.residents, data.seating, site.id, meal);
-  const tabs = opening.sections;
-  return tabs.map((t) => {
-    const tables = data.tables.filter((x) => x.layoutId === layoutId && x.section === t.section);
-    const seated = tables.flatMap((x) => Array.from({ length: seatCount(x.shape) }, (_, i) => roster.bySeat.get(seatKey(x.id, i)))).filter((r) => r && !isGone(r)).length;
-    return {
-      key: `${keyPrefix}${t.section}`,
-      group: meal,
-      label: tabs.length > 1 ? `Seating map · ${t.label}` : 'Seating map',
-      sub: `${seated} seated`,
-      ...MAP_PAGE,
-      render: () => (
-        <SeatingMapPage
-          tables={tables}
-          occupant={(k) => roster.bySeat.get(k) ?? null}
-          title={`${meal} seating${tabs.length > 1 ? ` · ${t.label}` : ''}`}
-          right={`Printed ${sheetDay(new Date())}`}
-        />
-      ),
-    };
-  });
 }
 
 function SeatMap({ site, meal, opening, onResident, navigate, head, section: sectionPick, onSection: setSection }: ScreenProps & { head: ReactNode; section: number; onSection: (s: number) => void }) {
@@ -138,8 +108,9 @@ function SeatMap({ site, meal, opening, onResident, navigate, head, section: sec
   const section = tabs.some((t) => t.section === sectionPick) ? sectionPick : (tabs[0]?.section ?? 1);
 
   // Selection, pop-up and "placing" all belong to one meal; switching meals drops them.
-  const [ui, setUi] = useState<{ meal: string; sel: SeatKey | null; pop: SeatKey | null; pick: string | null }>({ meal, sel: null, pop: null, pick: null });
-  const cur = ui.meal === meal ? ui : { meal, sel: null, pop: null, pick: null };
+  // `forNow`: the one being placed moves temporarily (their own seat stays held).
+  const [ui, setUi] = useState<{ meal: string; sel: SeatKey | null; pop: SeatKey | null; pick: string | null; forNow?: boolean }>({ meal, sel: null, pop: null, pick: null });
+  const cur = ui.meal === meal ? ui : { meal, sel: null, pop: null, pick: null, forNow: false };
   const setCur = (p: Partial<typeof cur>) => setUi({ ...cur, ...p, meal });
   const [popQ, setPopQ] = useState('');
 
@@ -155,12 +126,19 @@ function SeatMap({ site, meal, opening, onResident, navigate, head, section: sec
   const sc = seatingScale(crop, fit.w, fit.h);
   // Every section fills the same full-size frame, tables centered.
   const view = crop && fit.w ? frameCrop(crop, sc, fit.w, fit.h) : crop;
-  const room = seatRoom(tables, sc, view, (k) => roster.bySeat.get(k) ?? null, !!cur.pick);
+  const tempKeys = new Set([...roster.seatOf.values()].flatMap((s) => (s.temp ? [seatKey(s.temp.tableId, s.temp.seat)] : [])));
+  const room = seatRoom(tables, sc, view, (k) => roster.bySeat.get(k) ?? null, !!cur.pick, undefined, undefined, { held: (k) => roster.held.get(k) ?? null, temp: (k) => tempKeys.has(k) });
+  /** Where someone sits now: their temporary seat, else their own. */
+  const nowAt = (id: string) => {
+    const s = roster.seatOf.get(id);
+    return s ? (s.temp ? seatKey(s.temp.tableId, s.temp.seat) : seatKey(s.tableId, s.seat)) : null;
+  };
 
   const totalSeats = openTables.reduce((n, t) => n + seatCount(t.shape), 0);
   const nAway = roster.coming.filter((r) => roster.seatOf.has(r.id) && isGone(r)).length;
   const seatedAt = (ts: typeof openTables) => ts.reduce((n, t) => n + Array.from({ length: seatCount(t.shape) }, (_, i) => seatKey(t.id, i)).filter((k) => roster.bySeat.has(k)).length, 0);
   const nSeated = seatedAt(openTables);
+  const nHeld = openTables.reduce((n, t) => n + Array.from({ length: seatCount(t.shape) }, (_, i) => seatKey(t.id, i)).filter((k) => roster.held.has(k)).length, 0);
   const seatedIn = (s: number) => seatedAt(openTables.filter((t) => t.section === s));
 
   const ref = (k: SeatKey): SeatRef => ({ siteId: site.id, meal, ...parseSeatKey(k) });
@@ -173,22 +151,30 @@ function SeatMap({ site, meal, opening, onResident, navigate, head, section: sec
     if (!r) return;
     const other = roster.bySeat.get(target);
     const from = roster.seatOf.get(residentId);
-    if (other?.id === residentId) return setCur({ pick: null, pop: null, sel: target });
+    if (other?.id === residentId) return setCur({ pick: null, pop: null, sel: target, forNow: false });
+    // Moving for now, or moving someone who's already somewhere for now: their own seat stays held.
+    if (from && (cur.forNow || from.temp)) {
+      const home = roster.held.get(target)?.id === residentId;
+      if (await act(home ? `${fullName(r)} back to their own seat` : `Move ${fullName(r)} for now`, moveForNow(residentId, ref(target)))) setUi({ meal, sel: target, pop: null, pick: null });
+      return;
+    }
     const label = other && from ? `Swap ${fullName(r)} and ${fullName(other)}` : from ? `Move ${fullName(r)}` : `Seat ${fullName(r)}`;
     if (await act(label, seatResident(ref(target), residentId))) setUi({ meal, sel: target, pop: null, pick: null });
   };
 
   const onSeatClick = (lab: SeatLabel) => {
     if (cur.pick) return void seat(lab.key, cur.pick);
+    // A held seat: show its resident, where they sit for now.
+    if (lab.held && lab.resident) return setCur({ sel: nowAt(lab.resident.id), pop: null });
     if (lab.resident) return setCur({ sel: lab.key, pop: null });
     setPopQ('');
-    setCur({ pop: lab.key, sel: null });
+    setCur({ pop: lab.key, sel: null, forNow: false });
   };
 
   // Esc cancels "placing someone".
   useEffect(() => {
     if (!cur.pick) return;
-    const on = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setUi((u) => ({ ...u, pick: null }));
+    const on = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setUi((u) => ({ ...u, pick: null, forNow: false }));
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
   }, [cur.pick]);
@@ -213,7 +199,8 @@ function SeatMap({ site, meal, opening, onResident, navigate, head, section: sec
   // ---- Seat details ----
   const selRes = cur.sel ? roster.bySeat.get(cur.sel) : undefined;
   const pickRes = cur.pick ? residentById(cur.pick) : undefined;
-  const pickFrom = pickRes && roster.seatOf.get(pickRes.id);
+  const pickFrom = pickRes ? nowAt(pickRes.id) : null;
+  const selHome = selRes ? roster.seatOf.get(selRes.id) : undefined;
   const popTitle = popLab ? where(popLab.key).replace(/^.*? · (Table)/, '$1') : '';
   const rows = selRes ? detailRows(selRes, meal, data.beverages) : [];
   const facts = selRes ? detailFacts(selRes, meal) : [];
@@ -235,23 +222,31 @@ function SeatMap({ site, meal, opening, onResident, navigate, head, section: sec
             }}
           />
           <span style={{ fontSize: 13, color: '#4B5563' }}>
-            {nSeated} seated · {roster.waiting.length} not seated · {totalSeats - nSeated} empty seats
+            {nSeated} seated · {roster.waiting.length} not seated · {totalSeats - nSeated - nHeld} empty seats{nHeld > 0 && ` · ${nHeld} held`}
             {nAway > 0 && <span title="Gone until further notice: their seats are kept but print empty"> · {nAway} gone</span>}
           </span>
         </div>
         {pickRes && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10, padding: '8px 12px', borderRadius: 8, background: '#EFF6FF', border: '1px solid #BFDBFE', fontSize: 14, color: '#1E3A8A' }}>
             <span style={{ flex: 1 }}>
-              Placing <strong>{fullName(pickRes)}</strong>. Click any seat.
+              {cur.forNow ? (
+                <>
+                  Moving <strong>{fullName(pickRes)}</strong> for now. Their own seat stays held. Click an empty seat.
+                </>
+              ) : (
+                <>
+                  Placing <strong>{fullName(pickRes)}</strong>. Click any seat.
+                </>
+              )}
             </span>
-            <button type="button" className="btn sm" onClick={() => setCur({ pick: null })}>
+            <button type="button" className="btn sm" onClick={() => setCur({ pick: null, forNow: false })}>
               Cancel
             </button>
           </div>
         )}
         <div ref={wrapRef} style={{ overflowX: 'auto', padding: 2, display: 'grid', justifyContent: 'safe center' }}>
           {wrapW > 0 && (
-            <SeatRoomView room={room} selectedKey={cur.sel ?? (pickFrom ? seatKey(pickFrom.tableId, pickFrom.seat) : null)} picking={!!cur.pick} onSeatClick={onSeatClick} onDrop={(rid, k) => void seat(k, rid)}>
+            <SeatRoomView room={room} selectedKey={cur.sel ?? pickFrom} picking={!!cur.pick} onSeatClick={onSeatClick} onDrop={(rid, k) => void seat(k, rid)}>
               {popLab && popPos && picker && (
                 <>
                   <div aria-hidden="true" onClick={() => setCur({ pop: null })} style={{ position: 'absolute', inset: 0, zIndex: 4 }} />
@@ -314,6 +309,11 @@ function SeatMap({ site, meal, opening, onResident, navigate, head, section: sec
                   Gone until further notice: the seat stays theirs but prints empty.
                 </div>
               )}
+              {selHome?.temp && (
+                <div style={{ margin: '-8px 0 12px', padding: '6px 10px', borderRadius: 8, background: '#E0F2FE', fontSize: 12.5, color: '#0C4A6E' }}>
+                  Here for now. Their own seat ({where(seatKey(selHome.tableId, selHome.seat))}) is held for them.
+                </div>
+              )}
               <div className="sdlbl">{meal}</div>
               <div className="sdlist">
                 {rows.map((d, i) => (
@@ -351,15 +351,35 @@ function SeatMap({ site, meal, opening, onResident, navigate, head, section: sec
                 </div>
               )}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8, marginTop: 16 }}>
-                <button type="button" className="btn sm" style={{ justifyContent: 'center' }} onClick={() => setCur({ pick: selRes.id, sel: null, pop: null })}>
-                  Move seat
-                </button>
+                {selHome?.temp ? (
+                  <>
+                    <button type="button" className="btn sm" style={{ justifyContent: 'center' }} onClick={() => void act(`${fullName(selRes)} back to their own seat`, backToOwnSeat(selRes.id, site.id, meal)).then((ok) => ok && setCur({ sel: seatKey(selHome.tableId, selHome.seat) }))}>
+                      Back to own seat
+                    </button>
+                    <button type="button" className="btn sm" style={{ justifyContent: 'center' }} title="Make this their seat and let their old one go" onClick={() => void act(`${fullName(selRes)} keeps this seat`, seatResident(ref(cur.sel!), selRes.id))}>
+                      Keep this seat
+                    </button>
+                    <button type="button" className="btn sm" style={{ justifyContent: 'center' }} onClick={() => setCur({ pick: selRes.id, sel: null, pop: null, forNow: true })}>
+                      Move again
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button type="button" className="btn sm" style={{ justifyContent: 'center' }} onClick={() => setCur({ pick: selRes.id, sel: null, pop: null, forNow: false })}>
+                      Move seat
+                    </button>
+                    <button type="button" className="btn sm" style={{ justifyContent: 'center' }} title="Sit somewhere else for now; their own seat stays theirs" onClick={() => setCur({ pick: selRes.id, sel: null, pop: null, forNow: true })}>
+                      Move for now
+                    </button>
+                  </>
+                )}
                 <button
                   type="button"
                   className="btn sm"
                   style={{ justifyContent: 'center' }}
                   onClick={() => {
-                    const k = cur.sel!;
+                    // Their own seat (if they're somewhere for now, that ends too).
+                    const k = selHome ? seatKey(selHome.tableId, selHome.seat) : cur.sel!;
                     void act(`Clear ${fullName(selRes)}'s seat`, clearSeat(ref(k))).then((ok) => ok && setUi((u) => ({ ...u, sel: null })));
                   }}
                 >

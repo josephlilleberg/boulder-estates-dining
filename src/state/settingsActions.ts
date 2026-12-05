@@ -205,6 +205,10 @@ export const setSectionOpen = (siteId: SiteId, meal: MealName, section: number, 
   if (!open) {
     if (cur.length === 1) throw new Error(`${meal} needs at least one section`);
     return [
+      // Anyone sitting in this section for now goes back to their own seat.
+      ...data.seating
+        .filter((s) => s.siteId === siteId && s.meal === meal && s.temp && data.tables.some((t) => t.id === s.temp!.tableId && t.section === section) && !data.tables.some((t) => t.id === s.tableId && t.section === section))
+        .map((s) => patch('seating', { site_id: siteId, meal, table_id: s.tableId, seat: s.seat }, { temp_table_id: null, temp_seat: null })),
       ...seatsInSection(data, siteId, meal, section).map((s) => del('seating', { site_id: siteId, meal, table_id: s.tableId, seat: s.seat })),
       del('meal_section', { site_id: siteId, meal, section }),
     ];

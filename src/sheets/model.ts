@@ -92,8 +92,6 @@ export interface Pill {
   half: boolean;
   /** The dark band under the drink: what the server fills (GLASS, TO-GO…), or for tea which tea (CHAMOMILE, GREEN…). */
   cup: string | null;
-  /** Supper's combined sheet: this cup is added to the usual setting (a green + square on the band). */
-  plus?: boolean;
 }
 
 /** Short names for the cup band on server sheets. */
@@ -335,7 +333,7 @@ export const CHAR_W = 5.5;
 /** The same for a server label's 12 px name. */
 export const NAME_CHAR_W = 6.55;
 /** Full-size width of one drink pill: PILL_W, or more if its ½ tab and name or its cup band need it. */
-export const pillW = (p: Pill) => Math.max(PILL_W, 2 + 6 + p.cap.length * CHAR_W, p.cup ? 2 + 8 + p.cup.length * 5.2 + (p.half ? 8 : 0) + (p.plus ? CUP_BAND_H + 1 - 4 : 0) : 0);
+export const pillW = (p: Pill) => Math.max(PILL_W, 2 + 6 + p.cap.length * CHAR_W, p.cup ? 2 + 8 + p.cup.length * 5.2 + (p.half ? 8 : 0) : 0);
 /** Full-size height of a label: the name line, then its pills (a cup band adds a little). */
 export const labelH = (items: Pill[]) =>
   NAME_H + (items.length ? NAME_GAP + (items.length - 1) * PILL_GAP : 0) + items.reduce((h, p) => h + 2 + PILL_ROW_H + (p.cup ? CUP_BAND_H : 0), 0);
@@ -474,19 +472,7 @@ export function serverPills(r: Resident, meal: string, beverages: Beverage[], op
   // Hot water comes in a pitcher, not poured by the server: only on Supper's sheet, where it's also setup.
   if (opts.adds && p.hotWater) items.push(PILL_RANK.hot!, { cap: 'Hot water', bg: PLAIN, color: '#111827', half: false, cup: 'Pitcher' }, 'added');
   // The same order at every seat (stable within a kind: drink 1 before drink 2).
-  const sorted = ranked.sort((a, b) => a[0] - b[0]);
-  if (!opts.adds) return sorted.map(([, x]) => x);
-  // Which cups are added to the usual setting (a glass and a mug), as the setup sheet counts them:
-  // the first thing served in a glass (a drink first, else RO water or the water glass) uses the
-  // usual glass; every other glass, juice glass, to-go cup and pitcher is added. Mugs never are.
-  let usualGlass = false;
-  return sorted.map(([, x, served]) => {
-    if (served === 'Glass' && !usualGlass) {
-      usualGlass = true;
-      return x;
-    }
-    return served && served !== 'Mug' ? { ...x, plus: true } : x;
-  });
+  return ranked.sort((a, b) => a[0] - b[0]).map(([, x]) => x);
 }
 
 /**
@@ -806,12 +792,9 @@ export const EXTRA_BG = '#FEF3C7';
  * resident's extras (yellow). Taking the mug away is shown on the table instead (see noMug).
  */
 /** The setup sheet is printed once and reused, so it says who's gone, and when part-timers are here. */
-export const GONE_CHIP: Change = { text: 'Gone', bg: '#F3F4F6', dashed: true };
 export const HERE_DAYS_BG = '#DBEAFE';
 
 export function setupChanges(r: Resident, meal: string): Change[] {
-  // Gone until further notice: their seat is kept, but nothing is set there.
-  if (r.status === 'gone') return [{ ...GONE_CHIP }];
   const days: Change[] = r.goneDays.length ? [{ text: `Here ${hereDaysText(r.goneDays)}`, bg: HERE_DAYS_BG }] : [];
   return [...days, ...settingChanges(r, meal)];
 }

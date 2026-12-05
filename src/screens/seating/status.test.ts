@@ -26,10 +26,9 @@ describe('gone residents', () => {
     expect(mealRoster(residents, seating, 'BE', 'Dinner').waiting.map((r) => r.id)).toEqual(['goneUnseated', 'waiting']);
   });
 
-  it('the setup sheet, reused day to day, shows everyone seated: Gone, or the days part-timers are here', () => {
+  it('the setup sheet, reused day to day, leaves off anyone gone until further notice and marks the days part-timers are here', () => {
     const all = occupantFor({ residents, seating }, 'BE', 'Dinner', 'all');
-    expect([0, 1, 2].map((s) => all('T1', s)?.id ?? null)).toEqual(['here', 'sundays', 'gone']);
-    expect(setupChanges(all('T1', 2)!, 'Dinner').map((c) => c.text)).toEqual(['Gone']);
+    expect([0, 1, 2].map((s) => all('T1', s)?.id ?? null)).toEqual(['here', 'sundays', null]);
     expect(setupChanges(all('T1', 1)!, 'Dinner')[0]!.text).toBe('Here M–Sa');
   });
 

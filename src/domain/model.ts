@@ -189,6 +189,18 @@ export interface SeatAssignment {
   tableId: string;
   seat: number;
   residentId: string;
+  /** Sitting somewhere else for now: this seat stays theirs (held, no one else can have it). */
+  temp?: { tableId: string; seat: number };
+}
+
+/** One line of the dining room's seating change log. */
+export interface SeatLogEntry {
+  id: string;
+  /** ISO time of the change. */
+  at: string;
+  siteId: SiteId;
+  meal: MealName;
+  text: string;
 }
 
 export type AttendeeStatus = 'coming' | 'cancelled';

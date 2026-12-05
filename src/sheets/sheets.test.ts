@@ -611,25 +611,14 @@ describe('Breakfast: setup and server sheets share one layout', () => {
   });
 });
 
-describe('Supper: + on added cups', () => {
-  const plus = (r: Resident) => serverPills(r, 'Dinner', data().beverages, { adds: true }).map((p) => `${p.plus ? '+' : ''}${p.cap}`);
-  it('the first drink in a glass uses the usual glass; every other cup is added; mugs never are', () => {
-    expect(plus(resident([coffee(), drink('2% Milk')]))).toEqual(['2% Milk']);
-    expect(plus(resident([drink('2% Milk'), drink('Orange Juice', { drinkware: 'Glass', amount: 'Half' })]))).toEqual(['2% Milk', '+Orange']);
-    expect(plus(resident([drink('Orange Juice', { drinkware: 'To-go cup' })], { hotWater: true }))).toEqual(['+Orange', '+Hot water']);
-    expect(plus(resident([drink('Tea', { drinkware: 'Mug', tea: 'Green Tea' })]))).toEqual(['Tea']);
-    // Two of the same juice poured together go into the usual glass.
-    expect(plus(resident([drink('Cranberry Juice', { drinkware: 'Juice glass' }), drink('Cranberry Juice', { drinkware: 'Juice glass' })]))).toEqual(['Cranberry']);
-    // An extra glass (for water) is a Water pill with a +.
-    expect(plus(resident([drink('2% Milk', { extraGlass: true })]))).toEqual(['2% Milk', '+Water']);
-    // No drink in a glass: RO water uses the usual glass, so only the juice glass is added.
-    expect(plus(resident([drink('Orange Juice', { drinkware: 'Juice glass' })], { roWater: true }))).toEqual(['+Orange', 'RO water']);
+describe('Supper: water and RO pills', () => {
+  const caps = (r: Resident) => serverPills(r, 'Dinner', data().beverages, { adds: true }).map((p) => p.cap);
+  it('an extra glass is a Water pill and RO water a pill (Supper only)', () => {
+    expect(caps(resident([drink('2% Milk', { extraGlass: true })]))).toEqual(['2% Milk', 'Water']);
+    expect(caps(resident([drink('Orange Juice', { drinkware: 'Juice glass' })], { roWater: true }))).toEqual(['Orange', 'RO water']);
   });
-  it('Breakfast and Dinner pills have no + and no Water pill', () => {
-    expect(serverPills(resident([drink('2% Milk', { extraGlass: true }), drink('Orange Juice', { drinkware: 'Juice glass' })]), 'Dinner', data().beverages).map((p) => [p.cap, !!p.plus])).toEqual([
-      ['2% Milk', false],
-      ['Orange', false],
-    ]);
+  it('Breakfast and Dinner pills have no Water pill', () => {
+    expect(serverPills(resident([drink('2% Milk', { extraGlass: true }), drink('Orange Juice', { drinkware: 'Juice glass' })]), 'Dinner', data().beverages).map((p) => p.cap)).toEqual(['2% Milk', 'Orange']);
   });
 });
 
@@ -650,13 +639,9 @@ describe('Supper: one combined page', () => {
     expect(pg.body.legend).toBe('supper');
     expect(room.labels.length).toBeGreaterThan(0);
     expect(room.pills).toHaveLength(room.labels.length); // a chair pill at every seated seat
-    // Only the extras are chips; added cups get a + on their band instead of +Glass / +Juice chips.
+    // Only the extras are chips: cups show on the drink pills' bands, not as +Glass / +Juice chips.
     expect(room.labels[0]!.chips.map((c) => c.text)).toEqual(['Napkins']);
-    expect(room.labels[0]!.items.map((i) => [i.cap, !!i.plus])).toEqual([
-      ['2% Milk', false], // the usual glass
-      ['Orange', true], // a juice glass is added
-      ['RO water', true], // and a glass for RO water
-    ]);
+    expect(room.labels[0]!.items.map((i) => i.cap)).toEqual(['2% Milk', 'Orange', 'RO water']);
     expect(room.mugs.every((m) => m.dot)).toBe(true); // no coffee or tea: a red dot on the table at every seat
     expect(room.mugs).toHaveLength(room.labels.length);
     const boxes = [

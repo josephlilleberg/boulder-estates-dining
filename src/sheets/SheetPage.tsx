@@ -1,5 +1,5 @@
 import { Fragment, useId, type CSSProperties, type ReactNode } from 'react';
-import { BOX_LINE_H, BOX_PAD, BULLET_W, CHAIR_PILL, CHIP_CHAR_W, CHIP_H, CHIP_PAD, chipW, CUP_BAND_H, EXTRA_BG, itemH, NO_MUG, RO_PILL, PAGE_SIDE, PAGE_TOP, type Change, type MugMark, type SeatPill, NAME_GAP, NAME_H, NOTES_COLS, NOTES_LINE_H, PILL_GAP, PILL_ROW_H, type ServerNote, type ServerRoom, type SetupRoom, type TableDraw, GONE_CHIP, HERE_DAYS_BG } from './model';
+import { BOX_LINE_H, BOX_PAD, BULLET_W, CHAIR_PILL, CHIP_CHAR_W, CHIP_H, CHIP_PAD, chipW, CUP_BAND_H, EXTRA_BG, itemH, NO_MUG, RO_PILL, PAGE_SIDE, PAGE_TOP, type Change, type MugMark, type SeatPill, NAME_GAP, NAME_H, NOTES_COLS, NOTES_LINE_H, PILL_GAP, PILL_ROW_H, type ServerNote, type ServerRoom, type SetupRoom, type TableDraw, HERE_DAYS_BG } from './model';
 import { PAGE_CHROME, type PageData } from './pages';
 import { CHAIR_LABEL, type Chair } from '../domain/model';
 
@@ -71,13 +71,7 @@ function ServerBody({ room }: { room: ServerRoom }) {
                     {/* The band: what the server fills, and how much (½ GLASS), or which tea. A white
                         hairline separates it from the drink on every pill. */}
                     {it.cup && (
-                      <div style={{ position: 'relative', height: CUP_BAND_H, boxSizing: 'border-box', borderTop: '1px solid #FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: it.plus ? `0 4px 0 ${CUP_BAND_H + 1}px` : '0 4px', background: '#111827', color: '#FFFFFF', fontSize: 7.5, lineHeight: 1, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase' }}>
-                        {/* Supper: this cup is added to the usual setting. */}
-                        {it.plus && (
-                          <span style={{ position: 'absolute', left: 1, top: 0.5, width: CUP_BAND_H - 2.5, height: CUP_BAND_H - 2.5, boxSizing: 'border-box', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#86EFAC', color: '#111827', borderRadius: 1.5, fontSize: 9, fontWeight: 900, letterSpacing: 0 }}>
-                            +
-                          </span>
-                        )}
+                      <div style={{ position: 'relative', height: CUP_BAND_H, boxSizing: 'border-box', borderTop: '1px solid #FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 4px', background: '#111827', color: '#FFFFFF', fontSize: 7.5, lineHeight: 1, fontWeight: 700, letterSpacing: '.04em', textTransform: 'uppercase' }}>
                         {/* Half a glass: "½ GLASS", the amount with the cup it goes in. */}
                         {/* The ½ glyph draws small, so it's set a touch larger (same weight) to read as tall as GLASS. */}
                         {it.half && <span style={{ fontSize: 9, lineHeight: 1, marginRight: 2 }}>½</span>}
@@ -273,32 +267,25 @@ const keyPill = (look: { bg: string; border: string; color?: string }, text?: st
 const chairKey = (c: Chair) => keyPill(CHAIR_PILL[c], CHAIR_PILL[c].text, CHAIR_PILL[c].text ? KEY_H : 8, CHAIR_PILL[c].text ? WORD_R : undefined);
 const dotKey = <span style={{ flex: 'none', display: 'inline-block', width: 10, height: 10, borderRadius: '50%', background: NO_MUG.bg, border: '1px solid #111827', boxSizing: 'border-box' }} />;
 const creamerKey = <span style={{ flex: 'none', display: 'inline-block', width: 26, height: 14, borderRadius: 4, boxSizing: 'border-box', background: '#EDE9FE', border: '1.5px solid #6D28D9' }} />;
-const cupKey = (
-  <span style={{ flex: 'none', display: 'inline-flex', alignItems: 'center', gap: 3, height: 14, padding: '0 6px 0 2px', background: '#111827', color: '#FFFFFF', borderRadius: 2, fontSize: 8, fontWeight: 700, letterSpacing: '.04em' }}>
-    <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 10, height: 10, background: '#86EFAC', color: '#111827', borderRadius: 1.5, fontSize: 9, fontWeight: 900 }}>+</span>
-    JUICE
-  </span>
-);
 
 /**
  * The setup sheet's key, grouped by what each mark is about: chairs (the table edge), the table, the place setting.
  * `vertical` stacks the groups (View puts it beside the drawing), with every description lined up after
  * a column of marks; otherwise the groups sit side by side under the drawing, each on one line, and wrap
- * whole when the page is narrow. `supper`: Supper's sheet adds cups on a band instead of +Glass chips.
+ * whole when the page is narrow. `supper`: Supper's sheet has no +Glass chips (its drink pills show each cup on their band).
  */
 export function SetupLegend({ vertical = false, supper = false }: { vertical?: boolean; supper?: boolean }) {
   const groups: { head: string; items: [ReactNode, string][] }[] = [
     { head: 'Chairs', items: [[chairKey('arm'), CHAIR_LABEL.arm], [chairKey('no_arm'), CHAIR_LABEL.no_arm], [chairKey('none'), 'Remove chair']] },
     { head: 'Table', items: [[dotKey, 'Remove mug'], [creamerKey, 'Add creamer tray']] },
-    { head: 'Place setting', items: [supper ? [cupKey, 'Add cup'] : [keyPill({ bg: '#86EFAC', border: '1px solid #111827' }, '+Glass'), 'Add drinkware'], [keyPill({ bg: EXTRA_BG, border: '1px solid #111827' }, '+Extra'), 'Add extras']] },
-    // The setup sheet is reused day to day, so it says who's gone and when part-timers come (Supper's is for one day).
+    { head: 'Place setting', items: [...(supper ? [] : [[keyPill({ bg: '#86EFAC', border: '1px solid #111827' }, '+Glass'), 'Add drinkware'] as [ReactNode, string]]), [keyPill({ bg: EXTRA_BG, border: '1px solid #111827' }, '+Extra'), 'Add extras']] },
+    // The setup sheet is reused day to day, so it says when part-timers come (Supper's is for one day).
     ...(supper
       ? []
       : [
           {
             head: 'Resident',
             items: [
-              [keyPill({ bg: GONE_CHIP.bg, border: '1.5px dashed #111827' }, 'Gone'), 'Gone: don’t set'] as [ReactNode, string],
               [keyPill({ bg: HERE_DAYS_BG, border: '1px solid #111827' }, 'Here M–F'), 'Only those days'] as [ReactNode, string],
             ],
           },

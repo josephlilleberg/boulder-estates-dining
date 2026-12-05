@@ -7,7 +7,7 @@ import type { Stmt } from './types';
 // Foreign keys deliberately have no ON DELETE CASCADE: every delete is explicit,
 // so the undo log sees it.
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 16;
 
 export const DDL: string[] = [
   `CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -201,6 +201,17 @@ export const MIGRATIONS: Record<number, string[]> = {
   14: [`ALTER TABLE dining_table ADD COLUMN seat_last INTEGER NOT NULL DEFAULT 0`],
   // v15: a closed table (Arrange seats nobody there) and residents who keep their seat at events.
   15: [`ALTER TABLE dining_table ADD COLUMN closed INTEGER NOT NULL DEFAULT 0`, `ALTER TABLE resident ADD COLUMN stays INTEGER NOT NULL DEFAULT 0`],
+  // v16: a temporary seat. The seating row stays their own seat (held, so no one else can have it)
+  // and temp_table_id/temp_seat say where they sit for now; one person per temporary seat.
+  // seat_log: the dining room's seating changes, newest printed first.
+  16: [
+    `ALTER TABLE seating ADD COLUMN temp_table_id TEXT REFERENCES dining_table(id)`,
+    `ALTER TABLE seating ADD COLUMN temp_seat INTEGER`,
+    `CREATE UNIQUE INDEX seating_temp ON seating (site_id, meal, temp_table_id, temp_seat)`,
+    `CREATE TABLE seat_log (
+      id TEXT PRIMARY KEY, at TEXT NOT NULL, site_id TEXT NOT NULL REFERENCES site(id), meal TEXT NOT NULL, text TEXT NOT NULL)`,
+    `CREATE INDEX seat_log_by_time ON seat_log (site_id, at)`,
+  ],
 };
 
 /** Primary key columns per table; the undo log needs them to build inverse operations. */
@@ -221,6 +232,7 @@ export const PRIMARY_KEYS = {
   drink: ['id'],
   extra: ['id'],
   seating: ['site_id', 'meal', 'table_id', 'seat'],
+  seat_log: ['id'],
   meal_plan: ['resident_id', 'meal'],
   event: ['id'],
   event_attendee: ['event_id', 'resident_id'],

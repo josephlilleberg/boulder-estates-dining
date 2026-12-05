@@ -34,6 +34,9 @@ interface Drag {
 
 /** A guest's seat: a light warm tint, so guests stand out from residents (and print pale). */
 const GUEST_TINT = '#FEF3C7';
+/** Sitting here for now: a light blue seat. Their own seat, held, shows their name greyed. */
+const TEMP_TINT = '#E0F2FE';
+const HELD_BG = '#F3F4F6';
 
 const seatAt = (x: number, y: number): SeatKey | null => {
   const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-seat]');
@@ -59,7 +62,7 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
   const placing = picking || !!ghost;
 
   const down = (lab: SeatLabel) => (e: PointerEvent<HTMLButtonElement>) => {
-    if (e.button !== 0 || !lab.resident) return;
+    if (e.button !== 0 || !lab.resident || lab.held) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     drag.current = { key: lab.key, residentId: lab.resident.id, name: lab.tag ? `${lab.tag} ${lab.name}` : lab.name, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
   };
@@ -130,8 +133,18 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
             className="seatlab"
             data-seat={lab.key}
             data-sel={sel || undefined}
-            title={r && isGone(r) ? 'Gone until further notice: the seat is kept but prints empty' : r && lab.tag ? `${lab.tag}: guest of ${r.first} ${r.last}` : undefined}
-            aria-label={r ? `${lab.tag ? `${lab.tag}, guest of ` : ''}${r.first} ${r.last}${isGone(r) ? ' (gone)' : ''}, table ${lab.tableNumber}` : placing ? `Seat here, table ${lab.tableNumber}` : `Empty seat at table ${lab.tableNumber}`}
+            title={
+              r && lab.held
+                ? `${r.first} ${r.last}'s own seat, held while they sit elsewhere for now`
+                : r && lab.temp
+                  ? `${r.first} ${r.last} sits here for now; their own seat is held`
+                  : r && isGone(r)
+                    ? 'Gone until further notice: the seat is kept but prints empty'
+                    : r && lab.tag
+                      ? `${lab.tag}: guest of ${r.first} ${r.last}`
+                      : undefined
+            }
+            aria-label={r ? `${lab.held ? 'Held for ' : ''}${lab.tag ? `${lab.tag}, guest of ` : ''}${r.first} ${r.last}${isGone(r) ? ' (gone)' : ''}${lab.temp ? ' (for now)' : ''}, table ${lab.tableNumber}` : placing ? `Seat here, table ${lab.tableNumber}` : `Empty seat at table ${lab.tableNumber}`}
             onPointerDown={down(lab)}
             onPointerMove={move}
             onPointerUp={up}
@@ -149,14 +162,14 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
               width: box.w,
               height: box.h,
               transform: `rotate(${lab.angle}deg)`,
-              background: sel ? '#DBEAFE' : !r && placing ? '#DBEAFE' : !r ? '#FFFFFF' : lab.guest ? GUEST_TINT : 'transparent',
+              background: sel ? '#DBEAFE' : !r && placing ? '#DBEAFE' : !r ? '#FFFFFF' : lab.held ? HELD_BG : lab.temp ? TEMP_TINT : lab.guest ? GUEST_TINT : 'transparent',
               border: sel ? '1px solid #93C5FD' : r && isGone(r) ? '1.5px dashed #6B7280' : r ? '1px solid transparent' : placing ? '1.5px solid #2563EB' : '1px solid #CBD5E1',
               borderRadius: r ? 6 : '50%',
-              color: r && isGone(r) ? '#4B5563' : r ? '#111827' : placing ? '#1D4ED8' : '#9CA3AF',
+              color: r && lab.held ? '#9CA3AF' : r && isGone(r) ? '#4B5563' : r ? '#111827' : placing ? '#1D4ED8' : '#9CA3AF',
               fontWeight: r ? 600 : 500,
               fontSize: lab.fontSize,
               touchAction: r ? 'none' : undefined,
-              cursor: r ? (ghost ? 'grabbing' : 'pointer') : 'pointer',
+              cursor: r && !lab.held ? (ghost ? 'grabbing' : 'pointer') : 'pointer',
               opacity: ghost && drag.current?.key === lab.key ? 0.4 : 1,
             }}
           >
@@ -181,7 +194,7 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
                     <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{lab.name}</span>
                   </span>
                 ) : (
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: lab.guest ? 'italic' : undefined }}>{lab.name}</span>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: lab.guest || lab.held ? 'italic' : undefined }}>{lab.name}</span>
                 )}
               </>
             ) : (

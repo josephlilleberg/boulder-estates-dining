@@ -157,8 +157,11 @@ export interface ServerRoom {
 const SG = 0.825;
 /** The drawing area inside a page: a Letter server sheet, or an 11 × 17 page (Supper's combined sheet). */
 export type Area = { w: number; h: number };
-/** A page's margins: ⅛" at the sides and top (the page prints edge to edge, @page margin 0). */
-export const PAGE_SIDE = 12;
+/**
+ * A page's margins (the page prints edge to edge, @page margin 0): ⅛" at the top, and 0.3" at the
+ * sides, clear of the ¼" most office printers can't print (Windows prints at actual size and clips it).
+ */
+export const PAGE_SIDE = 28;
 export const PAGE_TOP = 12;
 /** Width a page's drawing gets: the page less its side margins and a little slack. */
 export const drawW = (pageW: number) => pageW - 2 * PAGE_SIDE - 4;

@@ -154,8 +154,9 @@ and **Print** opens the print dialog. Who's on the plan is set on each resident'
   size. The Meal Plan's Print and an event's Cancellations & additions, Resident sheet and Setup & server sheets open the same window.
 
 The Seating screen's **Print…** prints that meal's everyday seating map, one landscape Letter page per
-section (all ticked). The 11 × 17 setup sheets keep a quarter inch more margin than the page itself, since
-most printers can't print right to the edge.
+section (all ticked). Every sheet keeps its drawing at least 0.3" from the left and right edges (and the 11 × 17 setup
+sheets ¼" or more from the bottom): most office printers can't print closer, and Windows prints at
+actual size, so anything nearer the edge is clipped.
 
 ### Events
 

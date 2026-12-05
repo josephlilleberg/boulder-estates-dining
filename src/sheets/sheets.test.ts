@@ -6,7 +6,7 @@ import { drinkUnits, hasAmount, JUICE_CUPS, MILK_CUPS, type Chair, type DiningTa
 import { getOpening, type MealName } from '../domain/sites';
 import { addTable, moveTable } from '../state/tableActions';
 import { Store } from '../state/store';
-import { textW, ARM_TAG_H, BOX_LINE_H, CHAIR_TAG_H, CHIP_MAX_W, CHIP_W, chipRows, chipW, corners, evenChips, edgeAngle, EXTRA_BG, itemH, labelInkWidth, noMug, MIN_SHEET_SCALE, PILL_W, SEAT_W, SERVER_GAP, SETUP_GAP, separation, serverPills, serverRoom, setupChanges, setupRoom, stressOccupant, twoDrinksOccupant, type RotBox, type ServerRoom } from './model';
+import { drawW, textW, ARM_TAG_H, BOX_LINE_H, CHAIR_TAG_H, CHIP_MAX_W, CHIP_W, chipRows, chipW, corners, evenChips, edgeAngle, EXTRA_BG, itemH, labelInkWidth, noMug, MIN_SHEET_SCALE, PILL_W, SEAT_W, SERVER_GAP, SETUP_GAP, separation, serverPills, serverRoom, setupChanges, setupRoom, stressOccupant, twoDrinksOccupant, type RotBox, type ServerRoom } from './model';
 import { buildPage, occupantFor, orderExtras, SHARE_SERVER_SIZE, sharedLayout, sheetsFor } from './pages';
 
 const SQL = await initSqlJs();
@@ -434,7 +434,7 @@ describe('Room Designer changes show on every sheet (Step 4 check)', () => {
     const bodies = pagesFor('Dinner').flatMap((p) => (p.body.kind === 'server' ? [p.body] : []));
     expect(bodies).toHaveLength(3);
     for (const b of bodies) {
-      expect([b.room.w, b.room.h].map((x) => Math.round(x * (b.fit ?? 1)))).toEqual([1056 - 28, 816 - 64 - 2]); // no notes list under the drawing
+      expect([b.room.w, b.room.h].map((x) => Math.round(x * (b.fit ?? 1)))).toEqual([drawW(1056), 816 - 64 - 2]); // no notes list under the drawing; side margins printers can reach
       expect(b.room.scale).toBeGreaterThanOrEqual(0.75); // Section 3 keeps Table 4 under Table 2, beside an angled Table 7
       if ((b.fit ?? 1) > 1) expect(b.room.scale).toBe(1);
     }

@@ -35,8 +35,10 @@ const LEGEND_ROOM = 96;
 export const PAGE_CHROME = 64;
 /** A server sheet's drawing area: the page less its side margins, header and bottom margin. */
 export const serverArea = (w: number, h: number): Area => ({ w: drawW(w), h: h - PAGE_CHROME - 2 });
-/** Extra margin (CSS px, 1/4 in) the 11 × 17 setup drawings keep from the paper's edge, which most printers can't print to. */
-const PRINT_SAFE = 24;
+/** Extra margin (CSS px) the enlarged 11 × 17 setup drawings keep inside the page's own, so nothing reaches the edge printers can't print. */
+const PRINT_SAFE = 8;
+/** And from the bottom edge (¼"), which the page's own margin doesn't cover. */
+const PRINT_SAFE_Y = 24;
 /** Room kept under a setup drawing for its key (one row of groups, 49 px) and the gap above it. */
 const KEY_ROOM = 64;
 
@@ -214,7 +216,7 @@ export function buildPage(
   // words come out that much larger while the arrangement stays the same.
   if (sharedLayout(opening)) {
     // Kept a quarter inch inside the page's own margins: drawn to the edge, printers clip it.
-    const [PW, PH] = [drawW(w) - 2 * PRINT_SAFE, h - PAGE_CHROME - KEY_ROOM - 2 * PRINT_SAFE];
+    const [PW, PH] = [drawW(w) - 2 * PRINT_SAFE, h - PAGE_CHROME - KEY_ROOM - 2 * PRINT_SAFE_Y];
     const full = { w: (PW * LETTER_AREA.h) / PH, h: LETTER_AREA.h };
     const fits = (z: number) => serverRoom(tables, occupant, meal, data.beverages, { draw: 'setup', shared: true, probe: true, area: { w: full.w / z, h: full.h / z } }).scale >= 1;
     const z = SERVER_GROW.find(fits) ?? 1;
@@ -230,6 +232,6 @@ export function buildPage(
   return {
     ...base,
     title: `${meal} · Setup`,
-    body: { kind: 'setup', room: setupRoom(opening.sections, tables, occupant, meal, drawW(w) + 4 - 2 * PRINT_SAFE, h - PAGE_CHROME - KEY_ROOM - PRINT_SAFE) },
+    body: { kind: 'setup', room: setupRoom(opening.sections, tables, occupant, meal, drawW(w) + 4 - 2 * PRINT_SAFE, h - PAGE_CHROME - KEY_ROOM - PRINT_SAFE_Y) },
   };
 }

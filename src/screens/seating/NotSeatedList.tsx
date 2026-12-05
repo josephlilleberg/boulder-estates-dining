@@ -1,6 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
-import { fullName, hasAlert, isGone, type Resident } from '../../domain/model';
-import { AlertBadge } from '../../sheets/SheetPage';
+import { fullName, isGone, type Resident } from '../../domain/model';
 import type { SeatKey } from './model';
 
 interface Props {
@@ -64,7 +63,6 @@ export function NotSeatedList({ residents, placingId, onPick, onDrop }: Props) {
                 onPointerUp={up}
                 onPointerCancel={() => ((drag.current = null), setGhost(null))}
               >
-                {hasAlert(r) && <AlertBadge />}
                 <span style={{ fontSize: 14, fontWeight: 500, color: '#111827' }}>{fullName(r)}</span>
                 {isGone(r) && <GoneTag />}
               </button>

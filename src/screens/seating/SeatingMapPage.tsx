@@ -18,7 +18,7 @@ export function SeatingMapPage({
   title,
   right,
   nameOf,
-  isGuest,
+  guestTag,
   tableInfo,
   footer,
 }: {
@@ -27,7 +27,7 @@ export function SeatingMapPage({
   title: string;
   right: string;
   nameOf?: (r: Resident) => string;
-  isGuest?: (r: Resident) => boolean;
+  guestTag?: (r: Resident) => string | null;
   tableInfo?: Map<string, { text: string; dim: boolean }>;
   footer?: string;
 }) {
@@ -39,7 +39,7 @@ export function SeatingMapPage({
     const r = occupant(k);
     return r && !isGone(r) ? r : null;
   };
-  const room = seatRoom(tables, s, c ? frameCrop(c, s, mw, mh) : c, here, false, nameOf, isGuest);
+  const room = seatRoom(tables, s, c ? frameCrop(c, s, mw, mh) : c, here, false, nameOf, guestTag);
   return (
     <div className="sheet-page" style={{ width: MAP_PAGE.w, height: MAP_PAGE.h, boxSizing: 'border-box', padding: PAD, background: '#FFFFFF', color: '#111827', display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', borderBottom: '2px solid #111827', paddingBottom: 6 }}>

@@ -18,15 +18,15 @@ import { dropTargetAt, SeatRoomView } from '../seating/SeatRoomView';
 // An event's seating map, with a side panel: who's selected, who isn't seated yet, and what's
 // changed from everyday seating. "Arrange seats" lays everyone out (see domain/arrange.ts). Drag a
 // name onto a seat (or a table, to sit wherever there's room); moved people are pinned, so arranging
-// again works around them. Guests sit beside their host as "Alma +1", in italics on a tinted seat.
+// again works around them. A guest's seat shows "+1" ("+2") above their resident's name, in italics on a tinted seat.
 // Print… prints the map, one landscape Letter page per section.
 
 const GUEST = 'guest:';
-/** "Alma +1", "Alma +2": we don't know guests' names, so each is named for their resident. */
-const guestName = (host: Resident, g: number) => `${host.nickname || host.first} +${g}`;
-const guestOf = (host: Resident, g: number): Resident => ({ ...host, id: `${GUEST}${host.id}:${g}`, first: guestName(host, g), last: '', nickname: null, notes: [] });
-const isGuest = (r: Resident) => r.id.startsWith(GUEST);
-const nameOf = (r: Resident) => (isGuest(r) ? r.first : shortName(r));
+/** "Alma's guest", "Alma's guest 2": we don't know guests' names, so each is named for their resident. */
+const guestName = (host: Resident, g: number) => `${host.nickname || host.first}'s guest${g > 1 ? ` ${g}` : ''}`;
+/** On the map a guest is their resident under a guest id, drawn as "+1" above the resident's name. */
+const guestOf = (host: Resident, g: number): Resident => ({ ...host, id: `${GUEST}${host.id}:${g}`, notes: [] });
+const guestTag = (r: Resident) => (r.id.startsWith(GUEST) ? `+${r.id.slice(r.id.lastIndexOf(':') + 1)}` : null);
 /** The map's ids back to a person: a resident's id, or "guest:<host id>:<n>". */
 function whoOf(id: string): E.Who {
   if (!id.startsWith(GUEST)) return { residentId: id, guest: 0 };
@@ -88,7 +88,7 @@ export function EventSeating({ event: e, site }: { event: DiningEvent; site: Sit
   const sc = seatingScale(crop, fit.w, fit.h);
   const view = crop && fit.w ? frameCrop(crop, sc, fit.w, fit.h) : crop;
   const placing = !!pick || !!drag;
-  const room = seatRoom(tables, sc, view, (k) => bySeat.get(k) ?? null, placing, nameOf, isGuest);
+  const room = seatRoom(tables, sc, view, (k) => bySeat.get(k) ?? null, placing, shortName, guestTag);
 
   /** A section's map as a printed page, with anyone in extra places listed under it. */
   const printPage = (n: number) => {
@@ -101,8 +101,7 @@ export function EventSeating({ event: e, site }: { event: DiningEvent; site: Sit
         occupant={(k) => bySeat.get(k) ?? null}
         title={sections.length > 1 ? `${e.name} · ${label}` : e.name}
         right={`${sheetDay(new Date(`${e.date}T00:00`))} · ${e.meal}`}
-        nameOf={nameOf}
-        isGuest={isGuest}
+        guestTag={guestTag}
         tableInfo={tableInfo}
         footer={more.length ? `Extra places · ${more.join(' · ')}` : undefined}
       />

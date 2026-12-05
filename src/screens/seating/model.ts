@@ -76,6 +76,8 @@ export interface SeatLabel {
   name: string;
   /** A resident's guest (event seating): drawn in italics on a tinted seat. */
   guest?: boolean;
+  /** A guest's number ("+1"), drawn small above the name of the resident they came with. */
+  tag?: string;
   l: number;
   t: number;
   w: number;
@@ -93,6 +95,9 @@ export interface SeatRoom {
   tables: TableBox[];
   labels: SeatLabel[];
 }
+
+/** The font size of a guest's "+1" line, given the names' size. */
+export const tagSize = (size: number) => Math.max(8, Math.round(size * 0.8));
 
 let ctx: CanvasRenderingContext2D | null | undefined;
 /** A name's width in px at 12 px semibold, measured in the app's font (estimated where there's no canvas, as in tests). */
@@ -119,10 +124,10 @@ export function seatRoom(
   crop: Crop | null,
   occupant: (k: SeatKey) => Resident | null,
   picking: boolean,
-  /** The name shown at a seat (event seating shows "Alma +1" for a guest). */
+  /** The name shown at a seat (event seating shows "+1" for a guest). */
   nameOf: (r: Resident) => string = shortName,
-  /** A resident's guest sits here (event seating). */
-  isGuest: (r: Resident) => boolean = () => false,
+  /** "+1" when a resident's guest sits here (event seating), else null. */
+  guestTag: (r: Resident) => string | null = () => null,
 ): SeatRoom {
   const ox = crop?.x0 ?? 0;
   const oy = crop?.y0 ?? 0;
@@ -169,11 +174,13 @@ export function seatRoom(
       const base = { key, tableNumber: t.number, nx: p.nx, ny: p.ny };
       if (r) {
         const name = nameOf(r);
+        const tag = guestTag(r) ?? undefined;
         out.labels.push({
           ...base,
           resident: r,
           name,
-          guest: isGuest(r) || undefined,
+          guest: tag ? true : undefined,
+          tag,
           l: lx - hwX,
           t: ly - hh,
           w: hwX * 2,
@@ -198,6 +205,13 @@ export function seatRoom(
       const w = Math.min(l.w, (nameWidth(l.name) * size) / 12 + 12);
       l.l += (l.w - w) / 2;
       l.w = w;
+    }
+    // A guest's "+1" is a second line: the box grows away from the table so it never covers it.
+    if (l.tag) {
+      const extra = tagSize(size) + 1;
+      l.l += (l.nx * extra) / 2;
+      l.t += (l.ny * extra) / 2 - extra / 2;
+      l.h += extra;
     }
   }
   return out;

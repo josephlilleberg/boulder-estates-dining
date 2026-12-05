@@ -1,7 +1,6 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { hasAlert, isGone } from '../../domain/model';
-import { AlertBadge } from '../../sheets/SheetPage';
-import type { SeatKey, SeatLabel, SeatRoom } from './model';
+import { isGone } from '../../domain/model';
+import { tagSize, type SeatKey, type SeatLabel, type SeatRoom } from './model';
 
 interface Props {
   room: SeatRoom;
@@ -62,7 +61,7 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
   const down = (lab: SeatLabel) => (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || !lab.resident) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { key: lab.key, residentId: lab.resident.id, name: lab.name, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
+    drag.current = { key: lab.key, residentId: lab.resident.id, name: lab.tag ? `${lab.tag} ${lab.name}` : lab.name, pointer: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false };
   };
 
   const move = (e: PointerEvent<HTMLButtonElement>) => {
@@ -131,8 +130,8 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
             className="seatlab"
             data-seat={lab.key}
             data-sel={sel || undefined}
-            title={r && isGone(r) ? 'Gone until further notice: the seat is kept but prints empty' : undefined}
-            aria-label={r ? `${r.first} ${r.last}${isGone(r) ? ' (gone)' : ''}, table ${lab.tableNumber}` : placing ? `Seat here, table ${lab.tableNumber}` : `Empty seat at table ${lab.tableNumber}`}
+            title={r && isGone(r) ? 'Gone until further notice: the seat is kept but prints empty' : r && lab.tag ? `${lab.tag}: guest of ${r.first} ${r.last}` : undefined}
+            aria-label={r ? `${lab.tag ? `${lab.tag}, guest of ` : ''}${r.first} ${r.last}${isGone(r) ? ' (gone)' : ''}, table ${lab.tableNumber}` : placing ? `Seat here, table ${lab.tableNumber}` : `Empty seat at table ${lab.tableNumber}`}
             onPointerDown={down(lab)}
             onPointerMove={move}
             onPointerUp={up}
@@ -176,8 +175,14 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
                     <circle cx="5" cy="5" r="1.5" fill="#FFFFFF" />
                   </svg>
                 )}
-                {hasAlert(r) && <AlertBadge size={Math.max(10, lab.fontSize - 1)} />}
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', marginLeft: hasAlert(r) ? 3 : 0, fontStyle: lab.guest ? 'italic' : undefined }}>{lab.name}</span>
+                {lab.tag ? (
+                  <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1, gap: 1, minWidth: 0, maxWidth: '100%', fontStyle: 'italic' }}>
+                    <span style={{ fontSize: tagSize(lab.fontSize), fontWeight: 700, color: '#92400E' }}>{lab.tag}</span>
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{lab.name}</span>
+                  </span>
+                ) : (
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: lab.guest ? 'italic' : undefined }}>{lab.name}</span>
+                )}
               </>
             ) : (
               <svg viewBox="0 0 10 10" width={placing ? 10 : 8} height={placing ? 10 : 8} aria-hidden="true" style={{ display: 'block' }}>

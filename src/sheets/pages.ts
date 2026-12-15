@@ -12,13 +12,11 @@ export type SheetKind = 'setup' | 'server' | 'combined';
 export interface SheetRef {
   key: string;
   kind: SheetKind;
-  /** View pill: "Setup", "Server · Section 1". */
+  /** On Seating: "Setup", "Section 1 beverages" (staff call the server sheets beverage sheets). */
   label: string;
   /** Print checkbox title and its one-line description. */
   printLabel: string;
   sub: string;
-  /** Print preview tab: "Setup", "Server · S1". */
-  tab: string;
   paper: Paper;
   /** Physical section, for server sheets. */
   section?: number;
@@ -44,19 +42,18 @@ const KEY_ROOM = 64;
 
 export function sheetsFor(opening: MealOpening): SheetRef[] {
   if (COMBINED_MEALS.includes(opening.meal)) {
-    return [{ key: 'combined', kind: 'combined', label: 'Setup & drinks', printLabel: 'Setup & drinks', sub: 'Setup and drinks at every seat, on one 11 × 17 page', tab: 'Setup & drinks', paper: 'tabloid' }];
+    return [{ key: 'combined', kind: 'combined', label: 'Setup & beverages', printLabel: 'Setup & beverages', sub: 'Setup and drinks at every seat, on one 11 × 17 page', paper: 'tabloid' }];
   }
   const many = opening.sections.length > 1;
   return [
-    { key: 'setup', kind: 'setup', label: 'Setup', printLabel: 'Setup sheet', sub: 'The whole dining room on one 11 × 17 page', tab: 'Setup', paper: 'tabloid' },
+    { key: 'setup', kind: 'setup', label: 'Setup', printLabel: 'Setup sheet', sub: 'The whole dining room on one 11 × 17 page', paper: 'tabloid' },
     ...opening.sections.map(
       (s): SheetRef => ({
         key: `server-${s.section}`,
         kind: 'server',
-        label: `Server · ${s.label}`,
-        printLabel: `Server sheet · ${s.label}`,
-        sub: 'Just this section, for its server',
-        tab: many ? `Server · S${s.section}` : 'Server',
+        label: many ? `${s.label} beverages` : 'Beverages',
+        printLabel: many ? `Beverages · ${s.label}` : 'Beverages',
+        sub: many ? 'Everyone in this section and their drinks' : 'Everyone and their drinks',
         paper: 'letter',
         section: s.section,
       }),
@@ -188,7 +185,7 @@ export function buildPage(
     const shrink = Math.max(0.5, Math.min(1, (drawnH - Math.max(0, notesHeight(notes) - NOTES_ROOM)) / drawnH));
     return {
       ...base,
-      title: `${meal} · Setup & drinks`,
+      title: `${meal} · Setup & beverages`,
       body: { kind: 'server', room, notes, legend: 'supper', notesShown: true, fit: z, roomScale: z * shrink },
     };
   }

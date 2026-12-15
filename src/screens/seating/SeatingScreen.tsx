@@ -11,7 +11,7 @@ import type { ScreenProps } from '../types';
 import { cropOf, frameCrop, detailFacts, detailRows, mealRoster, parseSeatKey, pickerList, pickerPosition, seatingScale, seatKey, seatRoom, shortWhere, type SeatKey, type SeatLabel } from './model';
 import { GoneTag, NotSeatedList } from './NotSeatedList';
 import { SeatRoomView } from './SeatRoomView';
-import { SheetView, ViewTabs } from './SheetView';
+import { SheetView } from './SheetView';
 import { seatLogItems } from './SeatLogPage';
 import { PrintDialog } from '../../sheets/PrintDialog';
 import { PAGE } from '../../sheets/model';
@@ -19,9 +19,11 @@ import { SheetPage } from '../../sheets/SheetPage';
 import { sheetDay, useAllSheets } from '../../sheets/useSheets';
 import { PrintButton } from '../../ui/PrintButton';
 
-// Seating: the room map for a meal (seat people, move them, see who's waiting) and, on the tabs
-// beside it, that meal's setup and server sheets exactly as they print. One meal picker drives both,
-// and one Print… offers every meal's sheets.
+// Seating has two modes for a meal, each with one row of choices under the header:
+// - Edit seats: the room map, a section at a time (seat people, move them, see who's waiting).
+// - Preview sheets: what staff work from, exactly as it prints: the setup page, then the beverages
+//   (one page, or one per section).
+// One meal picker drives both, and one Print… offers every meal's sheets.
 
 /** Ctrl/⌘+P sends this so the Seating screen opens its Print window. */
 export const OPEN_PRINT = 'be-open-print';
@@ -35,10 +37,12 @@ export function SeatingScreen(props: ScreenProps) {
   const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() + dayOffset);
   const all = useAllSheets(site, day);
   const { sheets, page } = all.find((m) => m.meal === meal) ?? all[0]!;
-  const [tab, setTab] = useState('map');
-  const sheet = tab === 'map' ? null : (sheets.find((s) => s.key === tab) ?? sheets[0]!);
-  // Kept here so going to a sheet and back returns to the same section.
+  const [mode, setMode] = useState<'edit' | 'preview'>('edit');
+  // The section is shared: a mistake spotted on Section 2's beverages is fixed on Section 2's map.
   const [section, setSection] = useState(opening.sections[0]?.section ?? 1);
+  const [kind, setKind] = useState<'setup' | 'server'>('setup');
+  const ofKind = sheets.filter((s) => s.kind === kind);
+  const sheet = ofKind.find((s) => s.section === section) ?? ofKind[0] ?? sheets[0]!;
 
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
@@ -53,12 +57,56 @@ export function SeatingScreen(props: ScreenProps) {
         Seating
       </h1>
       <Segmented label="Meal" options={site.meals.map((m) => ({ value: m.meal, label: m.meal }))} value={meal} onChange={onMeal} />
-      <ViewTabs sheets={sheets} value={sheet?.key ?? 'map'} onChange={setTab} />
       <div style={{ flex: '1 1 0' }} />
-      {/* The setup sheet is for every day (it marks who's gone), so the day only applies to the server sheets. */}
-      {sheet && sheet.kind !== 'setup' && (
+      <Segmented
+        label="Mode"
+        options={[
+          { value: 'edit', label: 'Edit seats' },
+          { value: 'preview', label: 'Preview sheets' },
+        ]}
+        value={mode}
+        onChange={setMode}
+      />
+      <PrintButton onClick={() => setPrinting(true)} />
+      {printing && (
+        <PrintDialog
+          title="Print"
+          subtitle={`Beverages for ${sheetDay(day)}`}
+          // Every meal's sheets, then its seating changes from the last week, grouped by meal; the meal
+          // on screen starts with its sheets ticked (the changes when asked). The seating map isn't printed.
+          items={all.flatMap((m) => [
+            ...m.sheets.map((s) => ({ key: `${m.meal}-${s.key}`, group: m.meal, label: s.printLabel, sub: s.sub, ...PAGE[s.paper], render: () => <SheetPage page={m.page(s)} shadow={false} /> })),
+            ...seatLogItems(seatLog, site.id, m.meal),
+          ])}
+          startOn={(i) => i.group === meal && !i.key.includes('-log-')}
+          onClose={() => setPrinting(false)}
+        />
+      )}
+    </>
+  );
+  const row = (
+    <>
+      {sheets.length > 1 ? (
+        <Segmented
+          label="Sheet"
+          role="tablist"
+          options={sheets.map((s) => ({ value: s.key, label: s.label }))}
+          value={sheet.key}
+          onChange={(k) => {
+            const s = sheets.find((x) => x.key === k)!;
+            setKind(s.kind === 'setup' ? 'setup' : 'server');
+            if (s.section !== undefined) setSection(s.section);
+          }}
+        />
+      ) : (
+        // Supper: one page for both, so nothing to choose.
+        <span style={{ fontSize: 14, fontWeight: 600 }}>{sheet.label}</span>
+      )}
+      <div style={{ flex: '1 1 0' }} />
+      {/* The setup sheet is for every day (it marks who's gone), so the day only applies to the beverages. */}
+      {sheet.kind !== 'setup' && (
         <select
-          aria-label="Sheets for"
+          aria-label="Beverages for"
           title="The day the sheets are for: anyone gone that day prints as an empty seat"
           value={dayOffset}
           onChange={(ev) => setDayOffset(Number(ev.target.value))}
@@ -74,24 +122,9 @@ export function SeatingScreen(props: ScreenProps) {
           })}
         </select>
       )}
-      <PrintButton onClick={() => setPrinting(true)} />
-      {printing && (
-        <PrintDialog
-          title="Print"
-          subtitle={`Server sheets for ${sheetDay(day)}`}
-          // Every meal's sheets, then its seating changes from the last week, grouped by meal; the meal
-          // on screen starts with its sheets ticked (the changes when asked). The seating map isn't printed.
-          items={all.flatMap((m) => [
-            ...m.sheets.map((s) => ({ key: `${m.meal}-${s.key}`, group: m.meal, label: s.printLabel, sub: s.sub, ...PAGE[s.paper], render: () => <SheetPage page={m.page(s)} shadow={false} /> })),
-            ...seatLogItems(seatLog, site.id, m.meal),
-          ])}
-          startOn={(i) => i.group === meal && !i.key.includes('-log-')}
-          onClose={() => setPrinting(false)}
-        />
-      )}
     </>
   );
-  return sheet ? <SheetView head={head} page={page(sheet)} /> : <SeatMap {...props} head={head} section={section} onSection={setSection} />;
+  return mode === 'preview' ? <SheetView head={head} row={row} page={page(sheet)} /> : <SeatMap {...props} head={head} section={section} onSection={setSection} />;
 }
 
 function SeatMap({ site, meal, opening, onResident, navigate, head, section: sectionPick, onSection: setSection }: ScreenProps & { head: ReactNode; section: number; onSection: (s: number) => void }) {
@@ -136,7 +169,6 @@ function SeatMap({ site, meal, opening, onResident, navigate, head, section: sec
   const seatedAt = (ts: typeof openTables) => ts.reduce((n, t) => n + Array.from({ length: seatCount(t.shape) }, (_, i) => seatKey(t.id, i)).filter((k) => roster.bySeat.has(k)).length, 0);
   const nSeated = seatedAt(openTables);
   const nHeld = openTables.reduce((n, t) => n + Array.from({ length: seatCount(t.shape) }, (_, i) => seatKey(t.id, i)).filter((k) => roster.held.has(k)).length, 0);
-  const seatedIn = (s: number) => seatedAt(openTables.filter((t) => t.section === s));
 
   const ref = (k: SeatKey): SeatRef => ({ siteId: site.id, meal, ...parseSeatKey(k) });
   const where = (k: SeatKey) => seatLabel(site, meal, parseSeatKey(k), data.tables);
@@ -205,19 +237,21 @@ function SeatMap({ site, meal, opening, onResident, navigate, head, section: sec
   return (
     <div className="row-wrap">
       <section className="card" style={{ flex: '999 1 720px', minWidth: 0, padding: '10px 12px' }}>
-        {/* The screen's header row (title, meal, view tabs, Print…), then the sections and counts. */}
+        {/* The screen's header row (title, meal, mode, Print…), then the sections and counts. */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px', marginBottom: 8 }}>{head}</div>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', marginBottom: 10 }}>
-          <Segmented
-            label="Section"
-            role="tablist"
-            options={tabs.map((t) => ({ value: String(t.section), label: `${t.label} · ${seatedIn(t.section)}` }))}
-            value={String(section)}
-            onChange={(v) => {
-              setSection(Number(v));
-              setCur({ sel: null, pop: null });
-            }}
-          />
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 14px', marginBottom: 10, minHeight: 42 }}>
+          {tabs.length > 1 && (
+            <Segmented
+              label="Section"
+              role="tablist"
+              options={tabs.map((t) => ({ value: String(t.section), label: t.label }))}
+              value={String(section)}
+              onChange={(v) => {
+                setSection(Number(v));
+                setCur({ sel: null, pop: null });
+              }}
+            />
+          )}
           <span style={{ fontSize: 13, color: '#4B5563' }}>
             {nSeated} seated · {roster.waiting.length} not seated · {totalSeats - nSeated - nHeld} empty seats{nHeld > 0 && ` · ${nHeld} held`}
             {nAway > 0 && <span title="Gone until further notice: their seats are kept but print empty"> · {nAway} gone</span>}

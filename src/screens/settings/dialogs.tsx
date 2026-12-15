@@ -138,7 +138,7 @@ export function DrinkDialog({ site, drink, onClose }: { site: Site; drink: Bever
         )}
         {!isCoffee && (
           <>
-            <Field label="Printed on server sheets as">
+            <Field label="Printed on beverage sheets as">
               <input className="text-input" value={short} onChange={(e) => setShort(e.target.value)} placeholder={name.trim() || 'Short name'} maxLength={14} autoComplete="off" />
             </Field>
             <Field label="Colour">
@@ -149,7 +149,7 @@ export function DrinkDialog({ site, drink, onClose }: { site: Site; drink: Bever
             </Field>
           </>
         )}
-        {isCoffee && <p style={{ margin: 0, fontSize: 13, color: '#4B5563' }}>Coffee isn’t printed on server sheets; everyone is offered it.</p>}
+        {isCoffee && <p style={{ margin: 0, fontSize: 13, color: '#4B5563' }}>Coffee isn’t printed on beverage sheets; everyone is offered it.</p>}
         <Problem text={err} />
       </form>
     </Dialog>

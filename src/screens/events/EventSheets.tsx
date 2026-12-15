@@ -79,7 +79,7 @@ export function EventServerSheetsDialog({ event: e, site, data, onClose }: { eve
   if (!ev) return null;
   return (
     <PrintDialog
-      title="Setup & server sheets"
+      title="Setup & beverage sheets"
       subtitle={`${e.name} · ${day} · ${e.meal}`}
       items={ev.sheets.map((s) => ({ key: s.key, label: s.printLabel, sub: s.sub, ...PAGE[s.paper], render: () => <SheetPage page={ev.page(s)} shadow={false} /> }))}
       note={ev.extra ? `${ev.extra} in extra places past a table's seats aren't on the sheets` : 'From the arranged seats; a guest prints as “+ Kim A.” beside Kim A.'}

@@ -103,7 +103,7 @@ export function SettingsScreen({ site, navigate }: ScreenProps) {
         <div style={column}>
         <section className="card" style={{ padding: 18 }}>
           <h2 className="h2" style={{ marginBottom: 6 }}>Drinks</h2>
-          <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4B5563' }}>Click one to change it. In brackets: the short name on server sheets.</p>
+          <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4B5563' }}>Click one to change it. In brackets: the short name on beverage sheets.</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
             {bevs.map((b) => (
               <button key={b.name} type="button" style={chip} onClick={() => setOpen({ kind: 'drink', drink: b })}>

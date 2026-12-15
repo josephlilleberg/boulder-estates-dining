@@ -624,7 +624,7 @@ describe('Supper: water and RO pills', () => {
 
 describe('Supper: one combined page', () => {
   const opening = () => getOpening(site(), 'Supper');
-  it('Supper has a single 11 × 17 "Setup & drinks" page; Breakfast and Dinner keep theirs', () => {
+  it('Supper has a single 11 × 17 "Setup & beverages" page; Breakfast and Dinner keep theirs', () => {
     expect(sheetsFor(opening()).map((s) => [s.key, s.paper])).toEqual([['combined', 'tabloid']]);
     expect(sheetsFor(getOpening(site(), 'Dinner')).map((s) => s.key)).toEqual(['setup', 'server-1', 'server-2', 'server-3']);
   });

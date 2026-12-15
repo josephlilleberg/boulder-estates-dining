@@ -78,7 +78,7 @@ export function NameDialog(props: NameProps) {
         <Field label="Nickname (optional)">
           <input className="text-input" value={nickname} onChange={(e) => setNickname(e.target.value)} autoComplete="off" placeholder="What they go by" />
           <span style={{ display: 'block', marginTop: 6, fontSize: 12, color: '#4B5563' }}>
-            Shown on the seating map and server sheets{first.trim() || last.trim() ? `, as “${shortName({ first: tidyName(first) || 'First', last: tidyName(last) || 'L', nickname: tidyName(nickname) || null })}”` : ''}.
+            Shown on the seating map and beverage sheets{first.trim() || last.trim() ? `, as “${shortName({ first: tidyName(first) || 'First', last: tidyName(last) || 'L', nickname: tidyName(nickname) || null })}”` : ''}.
           </span>
         </Field>
         {props.mode === 'add' && props.site.meals.length > 1 && (

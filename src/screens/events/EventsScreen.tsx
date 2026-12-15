@@ -181,8 +181,8 @@ function EventCard({ event: e, events, site, onPick, onNew, onEdit, onDeleted }:
           <button type="button" className="btn sm" onClick={() => setSheet('residents')} title="Everyone coming, A–Z, with guests, to view or print">
             Resident sheet
           </button>
-          <button type="button" className="btn sm" disabled={!e.seats.length} onClick={() => setSheet('servers')} title={e.seats.length ? 'The setup sheet and each section’s server sheet, from the arranged seats' : 'Arrange seats first'}>
-            Setup &amp; server sheets
+          <button type="button" className="btn sm" disabled={!e.seats.length} onClick={() => setSheet('servers')} title={e.seats.length ? 'The setup sheet and each section’s beverage sheet, from the arranged seats' : 'Arrange seats first'}>
+            Setup &amp; beverage sheets
           </button>
           <Stat big label="Total for meal" value={t.people} />
           <Stat label="Total cancellations" value={t.cancelled} />

@@ -34,7 +34,7 @@ export async function installAppMenu(): Promise<void> {
   const version = (await appVersion()) ?? undefined;
   const about = await PredefinedMenuItem.new({
     text: `About ${APP_NAME}`,
-    item: { About: { name: APP_NAME, version, comments: 'Seating, setup sheets and server sheets for the dining room.' } },
+    item: { About: { name: APP_NAME, version, comments: 'Seating, setup sheets and beverage sheets for the dining room.' } },
   });
   const checkUpdates = await MenuItem.new({ text: 'Check for Updates…', action: () => void checkForUpdatesFromMenu() });
   // When a newer version is found (at launch or by the periodic check), the menu says so.

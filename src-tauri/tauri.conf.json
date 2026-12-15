@@ -44,6 +44,9 @@
     "longDescription": "Boulder Estates dining: residents, seating, room layout, and printed setup and server sheets.",
     "publisher": "Boulder Estates",
     "category": "Productivity",
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser",

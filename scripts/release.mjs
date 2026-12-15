@@ -63,6 +63,13 @@ const files = {
   exe: [join(win, `Boulder Estates Dining_${version}_x64-setup.exe`), `${name}_x64-setup.exe`],
 };
 for (const [src] of Object.values(files)) if (!existsSync(src)) fail(`Missing build output: ${src}`);
+// The Mac app has no Apple certificate, so it's sealed with an ad-hoc signature (signingIdentity "-").
+// Without the seal macOS calls a downloaded copy "damaged" and offers no way to open it.
+try {
+  run('codesign', ['--verify', '--deep', '--strict', join(mac, 'macos', 'Boulder Estates Dining.app')]);
+} catch {
+  fail('The Mac app has no valid signature: downloads would open as "damaged". Not publishing.');
+}
 const sig = (src) => {
   if (!existsSync(`${src}.sig`)) fail(`Missing update signature: ${src}.sig`);
   return readFileSync(`${src}.sig`, 'utf8').trim();

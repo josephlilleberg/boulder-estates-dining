@@ -9,6 +9,7 @@ import * as E from '../../state/eventActions';
 import { getStore, useStore } from '../../state/store';
 import { PrintDialog } from '../../sheets/PrintDialog';
 import { sheetDay } from '../../sheets/useSheets';
+import { PrintButton } from '../../ui/PrintButton';
 import { Dialog } from '../../ui/Dialog';
 import { useSize } from '../../ui/useSize';
 import { cropOf, frameCrop, parseSeatKey, seatKey, seatingScale, seatRoom, type SeatKey, type SeatLabel } from '../seating/model';
@@ -244,7 +245,7 @@ export function EventSeating({ event: e, site }: { event: DiningEvent; site: Sit
         <div style={card}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: '#111827' }}>{nameOfWho(selWho)}</div>
+              <div style={{ fontSize: 16, fontWeight: 700, color: '#111827' }}>{nameOfWho(selWho)}</div>
               <div style={{ color: '#4B5563', marginTop: 2 }}>
                 {selTable ? E.tableLabel(data, e, selTable) : ''}
                 {selSeat.pinned ? ' · pinned' : ''}
@@ -351,9 +352,7 @@ export function EventSeating({ event: e, site }: { event: DiningEvent; site: Sit
           {` · ${used} of ${all.length} tables`}
         </span>
         <div style={{ flex: '1 1 0' }} />
-        <button type="button" className="btn sm" disabled={!e.seats.length} aria-haspopup="dialog" onClick={() => setPrinting(true)} title={e.seats.length ? 'The seating map, one page per section' : 'Arrange seats first'}>
-          Print…
-        </button>
+        <PrintButton disabled={!e.seats.length} onClick={() => setPrinting(true)} title={e.seats.length ? 'The seating map, one page per section' : 'Arrange seats first'} />
         {sections.length > 1 && (
           <Segmented
             label="Section"

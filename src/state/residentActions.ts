@@ -2,7 +2,7 @@ import type { AppData } from '../db/repo';
 import { canHaveExtraGlass, drinkUnits, hasAmount, JUICE_CUPS, MILK_CUPS, milkCupsFor, tidyName, type Beverage, type Chair, type Drink, type Extra, type Portion, type Resident, type ResidentStatus } from '../domain/model';
 import type { MealName, SiteId } from '../domain/sites';
 import { defaultCoffeeRow, setAttendance } from './actions';
-import { joinEvents } from './eventActions';
+import { familyOf, joinEvents } from './eventActions';
 import { del, patch, put, type Op } from './ops';
 
 // Resident edits as (data) → ops. Each one is a single undo step.
@@ -180,7 +180,10 @@ export const restoreResident = (id: string) => (data: AppData): Op[] => {
 export const deleteResident = (id: string) => (data: AppData): Op[] => {
   const r = resident(data, id);
   const prefs = Object.entries(r.prefs) as [MealName, NonNullable<Resident['prefs'][MealName]>][];
+  const family = familyOf(data, id).filter((m) => m !== id);
   return [
+    // A family left with one person is no family.
+    ...(family.length === 1 ? [patch('resident', { id: family[0]! }, { family: null })] : []),
     ...data.seating.filter((s) => s.residentId === id).map((s) => del('seating', { site_id: s.siteId, meal: s.meal, table_id: s.tableId, seat: s.seat })),
     ...prefs.flatMap(([, p]) => [...p.drinks.map((d) => del('drink', { id: d.id })), ...p.extras.map((x) => del('extra', { id: x.id }))]),
     ...r.notes.map((n) => del('resident_note', { id: n.id })),

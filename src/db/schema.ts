@@ -7,7 +7,7 @@ import type { Stmt } from './types';
 // Foreign keys deliberately have no ON DELETE CASCADE: every delete is explicit,
 // so the undo log sees it.
 
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 18;
 
 export const DDL: string[] = [
   `CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
@@ -212,6 +212,10 @@ export const MIGRATIONS: Record<number, string[]> = {
       id TEXT PRIMARY KEY, at TEXT NOT NULL, site_id TEXT NOT NULL REFERENCES site(id), meal TEXT NOT NULL, text TEXT NOT NULL)`,
     `CREATE INDEX seat_log_by_time ON seat_log (site_id, at)`,
   ],
+  // v17: residents who are family share an id here; events copy the link (event_attendee.family).
+  17: [`ALTER TABLE resident ADD COLUMN family TEXT`],
+  // v18: an event's Cancelled and Additions lists in the order they were dragged into (NULL: not placed).
+  18: [`ALTER TABLE event_attendee ADD COLUMN sort INTEGER`],
 };
 
 /** Primary key columns per table; the undo log needs them to build inverse operations. */

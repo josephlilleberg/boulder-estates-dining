@@ -3,6 +3,7 @@ import { arrange, type ArrangeResult, type ArrangeTable, type Party } from '../d
 import { goneOn, isGone, shortName, type AttendeeStatus, type DiningEvent, type DiningTable, type EventAttendee, type EventSeat, type Resident } from '../domain/model';
 import type { MealName, SiteId } from '../domain/sites';
 import { seatCount } from '../domain/tables';
+import { localDate } from './backup';
 import { del, patch, put, type Op } from './ops';
 
 // Special events (Thanksgiving Dinner) as (data) → ops, each one undo step.
@@ -26,7 +27,24 @@ export function joinEvents(data: AppData, residentId: string, siteId: SiteId, me
   return data.events
     .filter((e) => e.siteId === siteId && meals.includes(e.meal) && !e.attendees.some((a) => a.residentId === residentId))
     .filter((e) => !days.includes(weekdayOf(e.date)))
-    .map((e) => put('event_attendee', { event_id: e.id, resident_id: residentId, added: 0, status: 'coming', guests: 0 }));
+    .flatMap((e) => {
+      const fam = familyOnJoin(data, e, residentId);
+      return [put('event_attendee', { event_id: e.id, resident_id: residentId, added: 0, status: 'coming', guests: 0, family: fam.family }), ...fam.ops];
+    });
+}
+
+/**
+ * Someone joining an event is linked there to their family (set on the Residents page) already on
+ * its guest list: the family id to give them, and ops for relatives not yet linked at the event.
+ */
+function familyOnJoin(data: AppData, e: DiningEvent, residentId: string): { family: string | null; ops: Op[] } {
+  const mine = familyOf(data, residentId);
+  const there = e.attendees.filter((a) => a.residentId !== residentId && mine.includes(a.residentId));
+  if (!there.length) return { family: null, ops: [] };
+  const linked = there.find((a) => a.family)?.family;
+  if (linked) return { family: linked, ops: [] };
+  const family = crypto.randomUUID();
+  return { family, ops: there.map((a) => patch('event_attendee', key(e.id, a.residentId), { family })) };
 }
 
 const tidy = (s: string) => s.trim().replace(/\s+/g, ' ');
@@ -63,7 +81,9 @@ export function createEvent(n: NewEvent): { id: string; ops: (data: AppData) => 
       if (!name) throw new Error('The event needs a name');
       if (!validDate(n.date)) throw new Error('The event needs a date');
       const regulars = data.residents.filter((r) => r.siteId === n.siteId && !r.archived && !goneOn(r, weekdayOf(n.date)) && r.attends.includes(n.meal));
-      return [put('event', { id, site_id: n.siteId, name, date: n.date, meal: n.meal }), ...regulars.map((r) => put('event_attendee', { ...key(id, r.id), added: 0, status: 'coming', guests: 0 }))];
+      // Residents who are family start out linked, when at least two of them are coming.
+      const together = (r: Resident) => (r.family && regulars.some((x) => x.id !== r.id && x.family === r.family) ? r.family : null);
+      return [put('event', { id, site_id: n.siteId, name, date: n.date, meal: n.meal }), ...regulars.map((r) => put('event_attendee', { ...key(id, r.id), added: 0, status: 'coming', guests: 0, family: together(r) }))];
     },
   };
 }
@@ -91,8 +111,9 @@ export const addToEvent =
   (data: AppData): Op[] => {
     const e = event(data, eventId);
     const a = attendee(e, residentId);
-    if (a) return a.status === 'coming' ? [] : [patch('event_attendee', key(eventId, residentId), { status: 'coming' })];
-    return [put('event_attendee', { ...key(eventId, residentId), added: 1, status: 'coming', guests: 0 })];
+    if (a) return a.status === 'coming' ? [] : [patch('event_attendee', key(eventId, residentId), { status: 'coming', sort: null })];
+    const fam = familyOnJoin(data, e, residentId);
+    return [put('event_attendee', { ...key(eventId, residentId), added: 1, status: 'coming', guests: 0, family: fam.family }), ...fam.ops];
   };
 
 /** Takes an added resident off the list (regulars are cancelled instead, so they stay visible). */
@@ -113,7 +134,7 @@ export const addToAdditions =
     const e = event(data, eventId);
     const a = attendee(e, residentId);
     if (!a) return addToEvent(eventId, residentId)(data);
-    const ops: Op[] = a.status === 'coming' ? [] : [patch('event_attendee', key(eventId, residentId), { status: 'coming' })];
+    const ops: Op[] = a.status === 'coming' ? [] : [patch('event_attendee', key(eventId, residentId), { status: 'coming', sort: null })];
     return a.added || a.listed ? ops : [...ops, patch('event_attendee', key(eventId, residentId), { listed: 1 })];
   };
 
@@ -125,13 +146,65 @@ export const removeFromAdditions =
     const a = attendee(e, residentId);
     if (!a) return [];
     if (a.added) return removeFromEvent(eventId, residentId)(data);
-    return [...freeSeats(e, residentId, 0), patch('event_attendee', key(eventId, residentId), { listed: 0, guests: 0 })];
+    return [...freeSeats(e, residentId, 0), patch('event_attendee', key(eventId, residentId), { listed: 0, guests: 0, sort: null })];
   };
 
 /** On the Additions list: added for the event, listed there, or bringing guests. */
 export const inAdditions = (a: EventAttendee) => a.status === 'coming' && (a.added || a.listed || a.guests > 0);
 
-// ---- Relatives ------------------------------------------------------------------------------
+// ---- Family (Residents page) ------------------------------------------------------------------
+
+/** Everyone in a resident's family (themselves included), or just them. */
+export const familyOf = (data: Pick<AppData, 'residents'>, residentId: string): string[] => {
+  const f = data.residents.find((r) => r.id === residentId)?.family;
+  return f ? data.residents.filter((r) => r.family === f).map((r) => r.id) : [residentId];
+};
+
+/** Today's and later events at the site: past ones are left as they were. */
+const upcoming = (data: AppData, siteId: SiteId) => data.events.filter((e) => e.siteId === siteId && e.date >= localDate(new Date()));
+
+/**
+ * Makes two residents family; their families (if any) become one, so it shows on everyone's page.
+ * Upcoming events with two or more of them on the guest list link them there too.
+ */
+export const linkFamily =
+  (a: string, b: string) =>
+  (data: AppData): Op[] => {
+    const ra = data.residents.find((r) => r.id === a);
+    const rb = data.residents.find((r) => r.id === b);
+    if (!ra || !rb) throw new Error('Unknown resident');
+    if (ra.siteId !== rb.siteId) throw new Error('Family members must be at the same site');
+    if (a === b || (ra.family && ra.family === rb.family)) return [];
+    const family = ra.family ?? rb.family ?? crypto.randomUUID();
+    const members = [...new Set([...familyOf(data, a), ...familyOf(data, b)])];
+    return [
+      ...members.filter((m) => data.residents.find((r) => r.id === m)!.family !== family).map((m) => patch('resident', { id: m }, { family })),
+      ...upcoming(data, ra.siteId).flatMap((e) => {
+        const there = members.filter((m) => attendee(e, m));
+        if (there.length < 2) return [];
+        const group = [...new Set(there.flatMap((m) => relativesOf(e, m)))];
+        const id = group.map((m) => attendee(e, m)!.family).find(Boolean) ?? crypto.randomUUID();
+        return group.filter((m) => attendee(e, m)!.family !== id).map((m) => patch('event_attendee', key(e.id, m), { family: id }));
+      }),
+    ];
+  };
+
+/** Takes someone out of their family, here and at upcoming events; a family of one is no family. */
+export const unlinkFamily =
+  (residentId: string) =>
+  (data: AppData): Op[] => {
+    const r = data.residents.find((x) => x.id === residentId);
+    if (!r?.family) return [];
+    const rest = familyOf(data, residentId).filter((m) => m !== residentId);
+    return [
+      ...[residentId, ...(rest.length === 1 ? rest : [])].map((m) => patch('resident', { id: m }, { family: null })),
+      ...upcoming(data, r.siteId)
+        .filter((e) => relativesOf(e, residentId).some((m) => rest.includes(m)))
+        .flatMap((e) => unlinkRelative(e.id, residentId)(data)),
+    ];
+  };
+
+// ---- Relatives (at one event) -------------------------------------------------------------------
 
 /** Everyone in `residentId`'s family at this event (themselves included), or just them. */
 export const relativesOf = (e: DiningEvent, residentId: string): string[] => {
@@ -199,7 +272,7 @@ export const setAttendeeStatus =
     const a = attendee(e, residentId);
     if (!a) throw new Error('Not on the guest list');
     if (a.status === status) return [];
-    return [...(status === 'cancelled' ? freeSeats(e, residentId) : []), patch('event_attendee', key(eventId, residentId), { status })];
+    return [...(status === 'cancelled' ? freeSeats(e, residentId) : []), patch('event_attendee', key(eventId, residentId), { status, sort: null })];
   };
 
 /** Fewer guests frees the extra guests' seats. */
@@ -231,6 +304,39 @@ export function guestList(data: AppData, e: DiningEvent): ListedAttendee[] {
     })
     .sort((a, b) => a.resident.last.localeCompare(b.resident.last) || a.resident.first.localeCompare(b.resident.first));
 }
+
+// The Cancelled and Additions lists, on screen and printed: in the order they were dragged into, then
+// anyone not placed yet, A–Z. Families on Additions stay together, where the first of them is.
+
+const bySort = (a: ListedAttendee, b: ListedAttendee) => (a.sort ?? Number.MAX_SAFE_INTEGER) - (b.sort ?? Number.MAX_SAFE_INTEGER);
+
+export const cancelledList = (data: AppData, e: DiningEvent): ListedAttendee[] =>
+  guestList(data, e)
+    .filter((a) => a.status === 'cancelled')
+    .sort(bySort);
+
+/** Additions as blocks: each family together, anyone else on their own. */
+export function additionGroups(data: AppData, e: DiningEvent): ListedAttendee[][] {
+  const list = guestList(data, e).filter(inAdditions).sort(bySort);
+  const groups = new Map<string, ListedAttendee[]>();
+  for (const a of list) {
+    const k = a.family ?? `one:${a.residentId}`;
+    groups.set(k, [...(groups.get(k) ?? []), a]);
+  }
+  return [...groups.values()];
+}
+
+/** Saves a list's order; `null` puts it back to A–Z. */
+export const setListOrder =
+  (eventId: string, ids: string[], order: 'given' | null = 'given') =>
+  (data: AppData): Op[] => {
+    const e = event(data, eventId);
+    return ids.flatMap((id, i) => {
+      const a = attendee(e, id);
+      const sort = order ? i : null;
+      return a && a.sort !== sort ? [patch('event_attendee', key(eventId, id), { sort })] : [];
+    });
+  };
 
 /** The event's tables: the active layout's, in the sections open at its meal. */
 export function eventTables(data: AppData, e: DiningEvent): DiningTable[] {

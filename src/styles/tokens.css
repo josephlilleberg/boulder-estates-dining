@@ -1,6 +1,7 @@
 /* Design tokens from BRIEF.md "Visual system". New CSS should use these;
    mockup.css keeps the mockup's literal values so it can be diffed against the spec. */
 :root {
+  /* Text on screen is 11, 12, 13, 14, 16 or 20px; printed pages keep their own sizes. */
   --bg-page: #F4F5F7;
   --bg-strip: #F9FAFB;
   --card-bg: #FFFFFF;

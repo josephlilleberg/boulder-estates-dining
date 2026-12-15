@@ -9,6 +9,7 @@ import { Dialog, Field } from '../../ui/Dialog';
 import { Segmented } from '../../shell/Segmented';
 import { useSize } from '../../ui/useSize';
 import type { ScreenProps } from '../types';
+import { useReorder } from '../../ui/useReorder';
 import { EventSeating } from './EventSeating';
 import { EventServerSheetsDialog, EventSheetDialog, type EventSheet } from './EventSheets';
 
@@ -47,7 +48,7 @@ export function EventsScreen({ site }: ScreenProps) {
         />
       ) : (
         <section className="card" style={{ height: PANEL_HEIGHT, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
-          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>Events</h1>
+          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Events</h1>
           <p style={{ margin: 0, fontSize: 14, color: '#4B5563', maxWidth: 360 }}>Thanksgiving, Christmas and the like: a guest list and seating of their own.</p>
           <button type="button" className="btn primary" onClick={() => setDialog('new')}>
             + New event
@@ -107,7 +108,7 @@ function EventCard({ event: e, events, site, onPick, onNew, onEdit, onDeleted }:
                 borderRadius: 8,
                 background: '#FFFFFF',
                 fontFamily: 'inherit',
-                fontSize: 18,
+                fontSize: 16,
                 fontWeight: 700,
                 color: '#111827',
                 cursor: 'pointer',
@@ -219,8 +220,9 @@ function GuestList({ event: e, site }: { event: DiningEvent; site: Site }) {
 
   const list = E.guestList(data, e);
   const regulars = list.filter((a) => a.status === 'coming' && !a.added);
-  const additions = list.filter(E.inAdditions);
-  const cancelled = list.filter((a) => a.status === 'cancelled');
+  const families = E.additionGroups(data, e);
+  const additions = families.flat();
+  const cancelled = E.cancelledList(data, e);
   const onList = new Set(e.attendees.map((a) => a.residentId));
 
   const matcher = (q: string) => {
@@ -257,15 +259,12 @@ function GuestList({ event: e, site }: { event: DiningEvent; site: Site }) {
     if (cancellable.length === 1) void cancel(cancellable[0]!);
   };
   const tag = (a: E.ListedAttendee) => (a.onPlan ? [] : ['Not on plan']);
-  // Additions, with each family's members together (in the order the first of them appears).
-  const families: E.ListedAttendee[][] = [];
-  const grouped = new Set<string>();
-  for (const a of additions) {
-    if (grouped.has(a.residentId)) continue;
-    const fam = a.family ? additions.filter((b) => b.family === a.family) : [a];
-    for (const b of fam) grouped.add(b.residentId);
-    families.push(fam);
-  }
+  // Both lists can be dragged into order; the printed Cancellations & additions follows them.
+  const reorder = (ids: string[], moved: string) => void act(label(`Move ${fullName(list.find((a) => a.residentId === moved)!.resident)}`), E.setListOrder(e.id, ids));
+  const dragCancelled = useReorder(cancelled.map((a) => [a.residentId]), reorder);
+  const dragAdditions = useReorder(families.map((fam) => fam.map((a) => a.residentId)), reorder);
+  const toAZ = (rows: E.ListedAttendee[], title: string) =>
+    rows.some((a) => a.sort !== null) ? () => void act(label(`${title} back to A–Z`), E.setListOrder(e.id, rows.map((a) => a.residentId), null)) : undefined;
   const addRelative = (host: E.ListedAttendee, r: Resident) =>
     act(label(`${fullName(r)} with ${fullName(host.resident)}'s family`), E.addRelative(e.id, host.residentId, r.id)).then(() => (setRelFor(null), setQRel('')));
 
@@ -286,6 +285,7 @@ function GuestList({ event: e, site }: { event: DiningEvent; site: Site }) {
       <Column
         title="Cancelled"
         count={cancelled.length}
+        onAZ={toAZ(cancelled, 'Cancelled')}
         q={qCancel}
         setQ={setQCancel}
         placeholder="Cancel someone"
@@ -301,20 +301,25 @@ function GuestList({ event: e, site }: { event: DiningEvent; site: Site }) {
           )
         }
       >
-        {cancelled.map((a) => {
-          const name = fullName(a.resident);
-          return (
-            <Line key={a.residentId} name={name} dim>
-              {/* Like Additions' ×: off this list, which puts them back on the guest list. */}
-              <XButton label={`Not cancelled: ${name} is coming after all`} onClick={() => act(label(`${name} coming`), E.setAttendeeStatus(e.id, a.residentId, 'coming'))} />
-            </Line>
-          );
-        })}
+        <div ref={dragCancelled.list}>
+          {cancelled.map((a, i) => {
+            const name = fullName(a.resident);
+            return (
+              <div key={a.residentId} data-row={a.residentId} style={dragCancelled.groupStyle(i)}>
+                <Line name={name} dim grip={dragCancelled.grip(a.residentId, name)}>
+                  {/* Like Additions' ×: off this list, which puts them back on the guest list. */}
+                  <XButton label={`Not cancelled: ${name} is coming after all`} onClick={() => act(label(`${name} coming`), E.setAttendeeStatus(e.id, a.residentId, 'coming'))} />
+                </Line>
+              </div>
+            );
+          })}
+        </div>
         {cancelled.length === 0 && !qCancel.trim() && <Hint text="No one has cancelled." />}
       </Column>
       <Column
         title="Additions"
         count={additions.length}
+        onAZ={toAZ(additions, 'Additions')}
         q={qAdd}
         setQ={setQAdd}
         placeholder="Add a guest or resident"
@@ -329,12 +334,13 @@ function GuestList({ event: e, site }: { event: DiningEvent; site: Site }) {
           )
         }
       >
-        {families.map((fam) => {
+        <div ref={dragAdditions.list}>
+        {families.map((fam, i) => {
           const rows = fam.map((a) => {
             const name = fullName(a.resident);
             return (
-              <div key={a.residentId}>
-                <Line name={name} tags={[...(a.added ? ['Added'] : []), ...tag(a)]}>
+              <div key={a.residentId} data-row={a.residentId} style={dragAdditions.rowStyle(a.residentId)}>
+                <Line name={name} grip={dragAdditions.grip(a.residentId, name)} tags={[...(a.added ? ['Added'] : []), ...tag(a)]}>
                   {fam.length > 1 && (
                     <button type="button" className="linkbtn" style={{ fontSize: 12, fontWeight: 500, color: '#6B21A8' }} title="Not part of this family" onClick={() => void act(label(`${name} not with the family`), E.unlinkRelative(e.id, a.residentId))}>
                       Unlink
@@ -357,9 +363,9 @@ function GuestList({ event: e, site }: { event: DiningEvent; site: Site }) {
               </div>
             );
           });
-          if (fam.length === 1) return <div key={fam[0]!.residentId}>{rows}</div>;
+          if (fam.length === 1) return <div key={fam[0]!.residentId} style={dragAdditions.groupStyle(i)}>{rows}</div>;
           return (
-            <div key={fam[0]!.family!} style={{ borderLeft: '4px solid #A855F7', background: '#FAF5FF', borderBottom: '1px solid #E9D5FF' }}>
+            <div key={fam[0]!.family!} style={{ borderLeft: '4px solid #A855F7', background: '#FAF5FF', borderBottom: '1px solid #E9D5FF', ...dragAdditions.groupStyle(i) }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 10px 2px 14px', fontSize: 12, fontWeight: 700, color: '#6B21A8' }}>
                 <span>Family · seated together</span>
                 <span>Family total {fam.reduce((n, a) => n + 1 + a.guests, 0)}</span>
@@ -368,6 +374,7 @@ function GuestList({ event: e, site }: { event: DiningEvent; site: Site }) {
             </div>
           );
         })}
+        </div>
         {additions.length === 0 && !qAdd.trim() && <Hint text="Search above to add a resident, then set their guests here." />}
       </Column>
 
@@ -378,6 +385,7 @@ function GuestList({ event: e, site }: { event: DiningEvent; site: Site }) {
 function Column({
   title,
   count,
+  onAZ,
   q,
   setQ,
   placeholder,
@@ -389,6 +397,8 @@ function Column({
 }: {
   title: string;
   count: number;
+  /** Puts a list that was dragged into order back to A–Z. */
+  onAZ?: () => void;
   q: string;
   setQ: (q: string) => void;
   placeholder: string;
@@ -405,7 +415,14 @@ function Column({
       <div style={{ padding: '12px 14px 10px', display: 'flex', flexDirection: 'column', gap: 10, borderBottom: '1px solid #EEF0F3' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#111827' }}>{title}</h3>
-          <span style={{ fontSize: 15, fontWeight: 700, color: '#4B5563' }}>{count}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'baseline', gap: 12 }}>
+            {onAZ && (
+              <button type="button" className="linkbtn" style={{ fontSize: 12, padding: 0, height: 'auto', minHeight: 0, lineHeight: 1 }} title="Put this list back in alphabetical order" onClick={onAZ}>
+                Sort A–Z
+              </button>
+            )}
+            <span style={{ fontSize: 16, fontWeight: 700, color: '#4B5563' }}>{count}</span>
+          </span>
         </div>
         <div style={{ position: 'relative' }}>
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6B7280" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ position: 'absolute', left: 10, top: 10 }}>
@@ -457,13 +474,14 @@ function Column({
 
 
 /** A name and its controls. With `onRow`, the whole row is the click target (search results); its button just shows what a click does. */
-function Line({ name, sub, tags = [], dim, onRow, children }: { name: string; sub?: string; tags?: string[]; dim?: boolean; onRow?: () => void; children?: ReactNode }) {
+function Line({ name, sub, tags = [], dim, grip, onRow, children }: { name: string; grip?: ReactNode; sub?: string; tags?: string[]; dim?: boolean; onRow?: () => void; children?: ReactNode }) {
   return (
     <div
       className={onRow ? 'pickrow' : undefined}
       onClick={onRow}
       style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 44, padding: '4px 10px 4px 14px', borderBottom: '1px solid #F0F1F3', cursor: onRow ? 'pointer' : undefined }}
     >
+      {grip}
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 2 }}>
         <span style={{ fontSize: 14, fontWeight: 500, color: dim ? '#6B7280' : '#111827', overflowWrap: 'anywhere' }}>{name}</span>
         {sub && <span style={{ fontSize: 12, color: '#4B5563' }}>{sub}</span>}
@@ -541,7 +559,7 @@ function Stat({ value, label, big }: { value: number; label: string; big?: boole
   return (
     <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: 6, padding: '6px 12px', borderRadius: 8, background: big ? '#EFF6FF' : '#F3F4F6', border: `1px solid ${big ? '#BFDBFE' : '#E5E7EB'}` }}>
       <span style={{ fontSize: 13, color: '#4B5563' }}>{label}</span>
-      <span style={{ fontSize: big ? 18 : 15, fontWeight: 700, color: '#111827' }}>{value}</span>
+      <span style={{ fontSize: 16, fontWeight: 700, color: '#111827' }}>{value}</span>
     </div>
   );
 }
@@ -553,7 +571,7 @@ function Guests({ n, name, onSet }: { n: number; name: string; onSet: (n: number
     border: '1px solid #D1D5DB',
     background: '#FFFFFF',
     borderRadius: 8,
-    fontSize: 18,
+    fontSize: 16,
     lineHeight: 1,
     cursor: 'pointer',
     fontFamily: 'inherit',
@@ -579,7 +597,7 @@ function Guests({ n, name, onSet }: { n: number; name: string; onSet: (n: number
         style={{
           minWidth: 22,
           textAlign: 'center',
-          fontSize: 15,
+          fontSize: 16,
           fontWeight: 700,
           color: n ? '#111827' : '#9CA3AF',
         }}

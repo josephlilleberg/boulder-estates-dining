@@ -44,7 +44,7 @@ export function NotSeatedList({ residents, placingId, onPick, onDrop }: Props) {
 
   return (
     <section className="card" style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <div style={{ fontSize: 15, fontWeight: 700, color: '#111827', marginBottom: residents.length ? 8 : 4 }}>
+      <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', marginBottom: residents.length ? 8 : 4 }}>
         Not seated <span style={{ fontSize: 13, fontWeight: 500, color: '#6B7280' }}>{residents.length}</span>
       </div>
       {residents.length === 0 ? (

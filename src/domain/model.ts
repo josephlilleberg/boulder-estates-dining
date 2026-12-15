@@ -147,6 +147,8 @@ export interface Resident {
   diabetic: boolean;
   /** Keeps their own seat when event seats are arranged: nobody moves them to make room. */
   stays?: boolean;
+  /** Residents who are family share an id; events they're both at link them too (see familyOnJoin). */
+  family?: string | null;
   /** Gone until further notice: they keep their seats, which print empty. */
   status: ResidentStatus;
   /** Weekdays they're always gone (0 = Sunday), e.g. [0] for Sundays; their seat prints empty then. */
@@ -216,6 +218,8 @@ export interface EventAttendee {
   listed: boolean;
   /** Relatives at this event share a family id; Arrange seats them side by side at one table. */
   family: string | null;
+  /** Place on the Cancelled or Additions list once it's been dragged into order; null goes last, A–Z. */
+  sort: number | null;
 }
 
 export interface EventSeat {

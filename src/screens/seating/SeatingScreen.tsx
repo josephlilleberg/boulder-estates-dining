@@ -17,7 +17,7 @@ import { PrintDialog } from '../../sheets/PrintDialog';
 import { PAGE } from '../../sheets/model';
 import { SheetPage } from '../../sheets/SheetPage';
 import { sheetDay, useAllSheets } from '../../sheets/useSheets';
-import { PrintIcon } from '../../shell/icons';
+import { PrintButton } from '../../ui/PrintButton';
 
 // Seating: the room map for a meal (seat people, move them, see who's waiting) and, on the tabs
 // beside it, that meal's setup and server sheets exactly as they print. One meal picker drives both,
@@ -62,7 +62,7 @@ export function SeatingScreen(props: ScreenProps) {
           title="The day the sheets are for: anyone gone that day prints as an empty seat"
           value={dayOffset}
           onChange={(ev) => setDayOffset(Number(ev.target.value))}
-          style={{ height: 36, padding: '0 10px', border: '1px solid #D1D5DB', borderRadius: 8, fontSize: 13.5, fontFamily: 'inherit', color: '#111827', background: '#FFFFFF' }}
+          style={{ height: 36, padding: '0 10px', border: '1px solid #D1D5DB', borderRadius: 8, fontSize: 13, fontFamily: 'inherit', color: '#111827', background: '#FFFFFF' }}
         >
           {Array.from({ length: 7 }, (_, i) => {
             const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
@@ -74,10 +74,7 @@ export function SeatingScreen(props: ScreenProps) {
           })}
         </select>
       )}
-      <button type="button" className="btn primary" aria-haspopup="dialog" onClick={() => setPrinting(true)}>
-        <PrintIcon size={17} />
-        Print…
-      </button>
+      <PrintButton onClick={() => setPrinting(true)} />
       {printing && (
         <PrintDialog
           title="Print"
@@ -296,21 +293,20 @@ function SeatMap({ site, meal, opening, onResident, navigate, head, section: sec
         <section className="card" style={{ padding: 18 }}>
           {!selRes || !cur.sel ? (
             <>
-              <div style={{ fontSize: 15, fontWeight: 700, color: '#111827', marginBottom: 4 }}>Seat details</div>
-              <p style={{ margin: 0, fontSize: 13, color: '#6B7280', lineHeight: 1.5 }}>Click a name to see their drinks for {meal} and any notes.</p>
-              <p style={{ margin: '10px 0 0', fontSize: 13, color: '#6B7280', lineHeight: 1.5 }}>Click a + to seat someone. Drag a name onto another seat to move or swap.</p>
+              <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', marginBottom: 4 }}>Seat details</div>
+              <p style={{ margin: 0, fontSize: 13, color: '#6B7280', lineHeight: 1.5 }}>Click a name for their drinks and notes, or a + to seat someone. Drag a name to move or swap.</p>
             </>
           ) : (
             <>
               <div style={{ fontSize: 12, color: '#6B7280' }}>{where(cur.sel)}</div>
               <h2 style={{ margin: '2px 0 14px', fontSize: 20, fontWeight: 700, color: '#111827', letterSpacing: '-.01em' }}>{fullName(selRes)}</h2>
               {isGone(selRes) && (
-                <div style={{ margin: '-8px 0 12px', padding: '6px 10px', border: '1.5px dashed #6B7280', borderRadius: 8, fontSize: 12.5, color: '#374151' }}>
+                <div style={{ margin: '-8px 0 12px', padding: '6px 10px', border: '1.5px dashed #6B7280', borderRadius: 8, fontSize: 13, color: '#374151' }}>
                   Gone until further notice: the seat stays theirs but prints empty.
                 </div>
               )}
               {selHome?.temp && (
-                <div style={{ margin: '-8px 0 12px', padding: '6px 10px', borderRadius: 8, background: '#E0F2FE', fontSize: 12.5, color: '#0C4A6E' }}>
+                <div style={{ margin: '-8px 0 12px', padding: '6px 10px', borderRadius: 8, background: '#E0F2FE', fontSize: 13, color: '#0C4A6E' }}>
                   Here for now. Their own seat ({where(seatKey(selHome.tableId, selHome.seat))}) is held for them.
                 </div>
               )}

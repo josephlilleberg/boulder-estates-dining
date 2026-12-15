@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { PrintDialog } from '../../sheets/PrintDialog';
 import { PAGE } from '../../sheets/model';
 import { useStore } from '../../state/store';
+import { PrintButton } from '../../ui/PrintButton';
 import { useFitBox } from '../../ui/useFitBox';
 import type { ScreenProps } from '../types';
 import { MealPlanSheet, ROWS_PER_PAGE } from './MealPlanSheet';
@@ -29,9 +30,9 @@ export function MealPlanScreen({ site }: ScreenProps) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px' }}>
+      <div className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px', padding: '10px 12px' }}>
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
-          Meal plan <span style={{ fontSize: 14, fontWeight: 500, color: '#4B5563' }}>{rows.length} on the plan</span>
+          Meal Plan <span style={{ fontSize: 14, fontWeight: 500, color: '#4B5563' }}>{rows.length} on the plan</span>
         </h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button type="button" className="btn sm" aria-label="Previous week" onClick={() => setStart(addDays(start, -7))}>
@@ -48,10 +49,8 @@ export function MealPlanScreen({ site }: ScreenProps) {
           )}
         </div>
         <span style={{ flex: 1 }} />
-        <span style={{ fontSize: 12, color: '#4B5563' }}>Turn the meal plan on or off on each resident’s card</span>
-        <button type="button" className="btn primary" onClick={() => setPrinting(true)} disabled={!rows.length}>
-          Print…
-        </button>
+        <span style={{ fontSize: 12, color: '#4B5563' }}>Who’s on it is set on each resident’s page</span>
+        <PrintButton onClick={() => setPrinting(true)} disabled={!rows.length} />
         {printing && (
           <PrintDialog
             title="Print meal plan"

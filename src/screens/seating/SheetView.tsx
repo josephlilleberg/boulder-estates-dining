@@ -20,7 +20,7 @@ export function ViewTabs({ sheets, value, onChange }: { sheets: SheetRef[]; valu
         return (
           <Fragment key={s.key}>
             {firstServer && many && (
-              <span aria-hidden="true" style={{ padding: '0 4px 0 10px', fontSize: 12.5, fontWeight: 600, color: '#6B7280' }}>
+              <span aria-hidden="true" style={{ padding: '0 4px 0 10px', fontSize: 13, fontWeight: 600, color: '#6B7280' }}>
                 Server
               </span>
             )}

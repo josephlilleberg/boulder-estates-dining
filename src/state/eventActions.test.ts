@@ -8,6 +8,12 @@ import {
   addToEvent,
   arrangeSeats,
   inAdditions,
+  additionGroups,
+  cancelledList,
+  setListOrder,
+  familyOf,
+  linkFamily,
+  unlinkFamily,
   linkRelatives,
   relativesOf,
   removeFromAdditions,
@@ -31,6 +37,7 @@ import {
   setAttendeeStatus,
   setGuests,
 } from './eventActions';
+import { moveInGroups } from '../domain/reorder';
 import { localDate } from './backup';
 import { addResident, deleteResident, setAttendance, setMealPlan, setStatus } from './residentActions';
 import { Store } from './store';
@@ -389,5 +396,110 @@ describe('moving by hand', () => {
     const change = eventChanges(data(), ev(id)).find((c) => c.residentId === rid);
     if (to.tableId === usual) expect(change).toBeUndefined();
     else expect(change).toMatchObject({ tableId: to.tableId, text: expect.stringContaining('→') });
+  });
+});
+
+describe('family linked on the Residents page', () => {
+  const famOf = (rid: string) => new Set(familyOf(data(), rid));
+  const newEvent = async (date: string) => {
+    const { id, ops } = createEvent({ siteId: 'BE', name: 'Feast', date, meal: 'Dinner' });
+    await store.change('New event', ops);
+    return id;
+  };
+  const people = () => {
+    const here = data().residents.filter((r) => r.siteId === 'BE' && !r.archived && r.status === 'here' && !r.goneDays.length);
+    return { regulars: here.filter((r) => r.attends.includes('Dinner')).map((r) => r.id), outsiders: here.filter((r) => !r.attends.includes('Dinner')).map((r) => r.id) };
+  };
+
+  it('shows on both, grows to one family, and unlinking leaves no family of one', async () => {
+    const [a, b, c] = people().regulars as [string, string, string];
+    await store.change('link', linkFamily(a, b));
+    expect(famOf(b)).toEqual(new Set([a, b]));
+    await store.change('link', linkFamily(c, b));
+    expect(famOf(a)).toEqual(new Set([a, b, c]));
+    await store.change('unlink', unlinkFamily(c));
+    await store.change('unlink', unlinkFamily(b));
+    expect(data().residents.filter((r) => r.family)).toEqual([]);
+    await store.undoLast();
+    expect(famOf(a)).toEqual(new Set([a, b]));
+  });
+
+  it('links them in new events and when one is added later; a lone relative is not a family', async () => {
+    const { regulars, outsiders } = people();
+    const [a, b] = regulars as [string, string];
+    const [x, y] = outsiders as [string, string];
+    await store.change('link', linkFamily(a, b));
+    await store.change('link', linkFamily(x, y));
+    const id = await newEvent('2099-12-25');
+    expect(new Set(relativesOf(ev(id), a))).toEqual(new Set([a, b]));
+    await store.change('add', addToAdditions(id, x));
+    expect(relativesOf(ev(id), x)).toEqual([x]);
+    expect(ev(id).attendees.find((q) => q.residentId === x)!.family).toBeNull();
+    await store.change('add', addToAdditions(id, y));
+    expect(new Set(relativesOf(ev(id), x))).toEqual(new Set([x, y]));
+    await store.change('arrange', arrangeSeats(id, true));
+    const at = (rid: string) => ev(id).seats.find((s) => s.residentId === rid)!.tableId;
+    expect([at(a), at(x)]).toEqual([at(b), at(y)]);
+  });
+
+  it('linking and unlinking reach upcoming events, not past ones; an event can differ', async () => {
+    const [a, b] = people().regulars as [string, string];
+    const past = await newEvent('2020-12-25');
+    const next = await newEvent('2099-12-25');
+    await store.change('link', linkFamily(a, b));
+    expect(new Set(relativesOf(ev(next), a))).toEqual(new Set([a, b]));
+    expect(relativesOf(ev(past), a)).toEqual([a]);
+    await store.change('not here', unlinkRelative(next, b));
+    expect(relativesOf(ev(next), a)).toEqual([a]);
+    expect(famOf(a)).toEqual(new Set([a, b]));
+    await store.undoLast();
+    await store.change('unlink', unlinkFamily(a));
+    expect(ev(next).attendees.filter((q) => q.family)).toEqual([]);
+  });
+
+  it('deleting one of two leaves no family behind', async () => {
+    const [a, b] = people().regulars as [string, string];
+    await store.change('link', linkFamily(a, b));
+    await store.change('delete', deleteResident(a));
+    expect(data().residents.find((r) => r.id === b)!.family).toBeNull();
+  });
+});
+
+describe('dragging Cancelled and Additions into order', () => {
+  it('a row lands where it is dropped; a family moves as a block, never into another one', () => {
+    const g = [['a'], ['b', 'c'], ['d'], ['e', 'f']];
+    const move = (id: string, before: string | null) => moveInGroups(g, id, before).join('');
+    expect(move('a', 'd')).toBe('bcadef');
+    expect(move('a', null)).toBe('bcdefa');
+    expect(move('d', 'a')).toBe('dabcef');
+    expect(move('a', 'c')).toBe('bcadef'); // dropped mid-family: after it
+    expect(move('c', 'b')).toBe('acbdef'); // within the family
+    expect(move('b', 'd')).toBe('acbdef');
+    expect(move('e', null)).toBe('abcdfe');
+    expect(move('c', null)).toBe('adefbc'); // out of it: both go
+    expect(move('f', 'a')).toBe('efabcd');
+    expect(move('a', 'a')).toBe('abcdef');
+    expect(move('a', 'b')).toBe('abcdef');
+  });
+
+  it('keeps the order, puts newcomers last, forgets a place once they leave, and goes back to A–Z', async () => {
+    const id = await thanksgiving();
+    const [a, b, c, d] = ev(id).attendees.map((x) => x.residentId) as [string, string, string, string];
+    for (const r of [a, b, c]) await store.change('x', setAttendeeStatus(id, r, 'cancelled'));
+    const shown = () => cancelledList(data(), ev(id)).map((x) => x.residentId);
+    const az = shown();
+    const want = [az[2]!, az[0]!, az[1]!];
+    await store.change('drag', setListOrder(id, want));
+    expect(shown()).toEqual(want);
+    await store.change('x', setAttendeeStatus(id, d, 'cancelled'));
+    expect(shown()).toEqual([...want, d]);
+    await store.change('back', setAttendeeStatus(id, want[0]!, 'coming'));
+    await store.change('x', addToAdditions(id, want[0]!));
+    expect(additionGroups(data(), ev(id)).flat().map((x) => [x.residentId, x.sort])).toEqual([[want[0], null]]);
+    await store.undoLast();
+    await store.undoLast();
+    expect(shown()).toEqual([...want, d]);
+    await store.change('az', setListOrder(id, shown(), null));
+    expect(shown().filter((x) => x !== d)).toEqual(az);
   });
 });

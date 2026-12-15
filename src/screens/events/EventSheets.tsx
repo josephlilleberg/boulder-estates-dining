@@ -41,8 +41,9 @@ export function eventLists(data: AppData, e: DiningEvent) {
   const coming = list.filter((a) => a.status === 'coming');
   return {
     coming: coming.map(rowOf),
-    cancelled: list.filter((a) => a.status === 'cancelled').map(rowOf),
-    added: list.filter(E.inAdditions).map(rowOf),
+    // In the order of the event's own lists, which can be dragged.
+    cancelled: E.cancelledList(data, e).map(rowOf),
+    added: E.additionGroups(data, e).flat().map(rowOf),
   };
 }
 

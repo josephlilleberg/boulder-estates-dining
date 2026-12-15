@@ -31,9 +31,10 @@ const someone = () => data().residents.find((r) => r.attends.includes('Dinner') 
 // Columns v10 and later added; a database rewound to an older version mustn't have them yet.
 const PRE_V10 = [
   ...['apt', 'diabetic', 'status', 'away_until', 'gone_days'].map((c) => ({ sql: `ALTER TABLE resident DROP COLUMN ${c}` })),
-  ...['listed', 'family'].map((c) => ({ sql: `ALTER TABLE event_attendee DROP COLUMN ${c}` })),
+  ...['listed', 'family', 'sort'].map((c) => ({ sql: `ALTER TABLE event_attendee DROP COLUMN ${c}` })),
   ...['seat_last', 'closed'].map((c) => ({ sql: `ALTER TABLE dining_table DROP COLUMN ${c}` })),
   { sql: 'ALTER TABLE resident DROP COLUMN stays' },
+  { sql: 'ALTER TABLE resident DROP COLUMN family' },
   { sql: 'DROP INDEX seating_temp' },
   ...['temp_table_id', 'temp_seat'].map((c) => ({ sql: `ALTER TABLE seating DROP COLUMN ${c}` })),
   { sql: 'DROP TABLE seat_log' },
@@ -124,12 +125,11 @@ describe('Extras list', () => {
     expect(names.length - 1).toBe(data().extraOptions.filter((x) => x.siteId === 'BE').length);
   });
 
-  it('moves up and down, one undo step, and the ends stay put', async () => {
+  it('goes in the order dragged into, one undo step', async () => {
     const names = () => data().extraOptions.filter((x) => x.siteId === 'BE').map((x) => x.name);
-    await store.change('Up', S.moveExtraOption('BE', 'Fruit', -1));
+    await store.change('Drag', S.orderExtraOptions('BE', ['Napkins', 'Soup Spoon', 'Butter', 'Jelly', 'Fruit', 'Brown Sugar']));
     expect(names()).toEqual(['Napkins', 'Soup Spoon', 'Butter', 'Jelly', 'Fruit', 'Brown Sugar']);
-    expect(S.moveExtraOption('BE', 'Napkins', -1)(data())).toEqual([]);
-    expect(S.moveExtraOption('BE', 'Brown Sugar', 1)(data())).toEqual([]);
+    expect(S.orderExtraOptions('BE', names())(data())).toEqual([]);
     await store.undoLast();
     expect(names()).toEqual(['Napkins', 'Soup Spoon', 'Butter', 'Jelly', 'Brown Sugar', 'Fruit']);
   });

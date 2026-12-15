@@ -6,15 +6,17 @@ import type { MealName, Site } from '../../domain/sites';
 import { act } from '../../state/act';
 import { BACKUP_KEEP, backupProblem, localDate, onBackupProblem, runDailyBackup } from '../../state/backup';
 import { SCHEMA_VERSION } from '../../db/schema';
-import { moveExtraOption, setBackupDir } from '../../state/settingsActions';
+import { orderExtraOptions, setBackupDir } from '../../state/settingsActions';
 import { getStore, useStore } from '../../state/store';
+import { useReorder } from '../../ui/useReorder';
 import type { ScreenProps } from '../types';
 import { CupDialog, DrinkDialog, ExtraOptionDialog, MealSectionsDialog, RestoreDialog } from './dialogs';
 
 const FALLBACK_DIR = 'Documents\\Boulder Estates Backups';
 
 const chip: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', minHeight: 30, padding: '0 10px', borderRadius: 6, background: '#F3F4F6', border: '1px solid #D1D5DB', fontSize: 13, color: '#111827', cursor: 'pointer', fontFamily: 'inherit' };
-const subhead: React.CSSProperties = { margin: '16px 0 8px', fontSize: 12, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase', color: '#6B7280' };
+/** The page is columns of cards; a narrow window stacks them. */
+const column: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0 };
 
 /** "One section: the Section 2 tables, called “Section 1”" / "Sections 1, 2, 3", worded like the mockup. */
 /** Which tables a meal uses, in plain words: "Sections 1, 2 and 3", or "Section 2's tables, named “Section 1”". */
@@ -53,6 +55,7 @@ export function SettingsScreen({ site, navigate }: ScreenProps) {
   const bevs = data.beverages.filter((b) => b.siteId === site.id);
   const cups = data.drinkware.filter((w) => w.siteId === site.id);
   const extras = data.extraOptions.filter((x) => x.siteId === site.id);
+  const dragExtras = useReorder(extras.map((x) => [x.name]), (names, moved) => void act(`Move ${moved}`, orderExtraOptions(site.id, names)));
   const dir = data.settings.backup_dir ?? defaultDir;
 
   const changeFolder = async () => {
@@ -97,9 +100,10 @@ export function SettingsScreen({ site, navigate }: ScreenProps) {
     <div>
       <h1 className="h1" style={{ marginBottom: 16 }}>Settings</h1>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', alignItems: 'start', gap: 16 }}>
+        <div style={column}>
         <section className="card" style={{ padding: 18 }}>
-          <h2 className="h2" style={{ marginBottom: 6 }}>Drinks, cups &amp; extras</h2>
-          <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4B5563' }}>{site.name}. Changes show on the resident card and every sheet. Click one to change it.</p>
+          <h2 className="h2" style={{ marginBottom: 6 }}>Drinks</h2>
+          <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4B5563' }}>Click one to change it. In brackets: the short name on server sheets.</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
             {bevs.map((b) => (
               <button key={b.name} type="button" style={chip} onClick={() => setOpen({ kind: 'drink', drink: b })}>
@@ -107,12 +111,13 @@ export function SettingsScreen({ site, navigate }: ScreenProps) {
               </button>
             ))}
           </div>
-          <p style={{ margin: '0 0 12px', fontSize: 12, color: '#4B5563' }}>In brackets: the short name printed on server sheets.</p>
           <button type="button" className="btn sm" onClick={() => setOpen({ kind: 'drink', drink: null })}>
             + Add a drink
           </button>
+        </section>
 
-          <h3 style={subhead}>Cups</h3>
+        <section className="card" style={{ padding: 18 }}>
+          <h2 className="h2" style={{ marginBottom: 12 }}>Cups</h2>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
             {cups.map((c) => (
               <button key={c.name} type="button" style={chip} onClick={() => setOpen({ kind: 'cup', cup: c.name })}>
@@ -123,43 +128,38 @@ export function SettingsScreen({ site, navigate }: ScreenProps) {
           <button type="button" className="btn sm" onClick={() => setOpen({ kind: 'cup', cup: null })}>
             + Add a cup
           </button>
+        </section>
+        </div>
 
-          <h3 style={subhead}>Extras</h3>
-          {/* In this order on the setup sheets: move one up or down to change it. */}
-          <ol style={{ listStyle: 'none', margin: '0 0 8px', padding: 0, border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden' }}>
+        <div style={column}>
+        <section className="card" style={{ padding: 18 }}>
+          <h2 className="h2" style={{ marginBottom: 6 }}>Extras</h2>
+          <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4B5563' }}>Setup sheets list them in this order. Drag to reorder, or click a name to change it.</p>
+          <div ref={dragExtras.list} style={{ marginBottom: 12, border: '1px solid #E5E7EB', borderRadius: 8, overflow: 'hidden' }}>
             {extras.map((x, i) => (
-              <li key={x.name} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px 4px 10px', borderTop: i ? '1px solid #EEF0F3' : undefined, background: '#FFFFFF' }}>
-                <span style={{ width: 18, fontSize: 12, color: '#6B7280', textAlign: 'right', flex: 'none' }}>{i + 1}</span>
-                <button type="button" className="linkbtn" style={{ flex: 1, minWidth: 0, textAlign: 'left', fontSize: 14, color: '#111827' }} title="Change this extra" onClick={() => setOpen({ kind: 'extra', option: x })}>
+              <div key={x.name} data-row={x.name} style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 40, padding: '2px 10px 2px 14px', borderTop: i ? '1px solid #EEF0F3' : undefined, ...dragExtras.groupStyle(i) }}>
+                {dragExtras.grip(x.name, x.name)}
+                <button type="button" className="linkbtn" style={{ flex: 1, minWidth: 0, textAlign: 'left', fontSize: 14, fontWeight: 500, color: '#111827' }} title="Change this extra" onClick={() => setOpen({ kind: 'extra', option: x })}>
                   {x.name}
                 </button>
-                <button type="button" className="iconbtn" aria-label={`Move ${x.name} up`} title="Move up" disabled={i === 0} style={{ opacity: i === 0 ? 0.3 : 1 }} onClick={() => void act(`Move ${x.name} up`, moveExtraOption(site.id, x.name, -1))}>
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M6 15l6-6 6 6" />
-                  </svg>
-                </button>
-                <button
-                  type="button"
-                  className="iconbtn"
-                  aria-label={`Move ${x.name} down`}
-                  title="Move down"
-                  disabled={i === extras.length - 1}
-                  style={{ opacity: i === extras.length - 1 ? 0.3 : 1 }}
-                  onClick={() => void act(`Move ${x.name} down`, moveExtraOption(site.id, x.name, 1))}
-                >
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M6 9l6 6 6-6" />
-                  </svg>
-                </button>
-              </li>
+              </div>
             ))}
-          </ol>
-          <p style={{ margin: '0 0 12px', fontSize: 12, color: '#4B5563' }}>Offered at every meal. Setup sheets list each seat’s extras in this order; click a name to change it.</p>
+          </div>
           <button type="button" className="btn sm" onClick={() => setOpen({ kind: 'extra', option: null })}>
             + Add an extra
           </button>
         </section>
 
+        <section className="card" style={{ padding: 18 }}>
+          <h2 className="h2" style={{ marginBottom: 6 }}>Room layout</h2>
+          <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4B5563' }}>Where the tables stand in each section, and how they're turned.</p>
+          <button type="button" className="btn sm" onClick={() => navigate('designer')}>
+            Open Room Designer
+          </button>
+        </section>
+        </div>
+
+        <div style={column}>
         <section className="card" style={{ padding: 18 }}>
           <h2 className="h2" style={{ marginBottom: 12 }}>Meals &amp; sections</h2>
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14 }}>
@@ -200,14 +200,6 @@ export function SettingsScreen({ site, navigate }: ScreenProps) {
         )}
 
         <section className="card" style={{ padding: 18 }}>
-          <h2 className="h2" style={{ marginBottom: 6 }}>Room layout</h2>
-          <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4B5563' }}>Where the tables stand in each section, and how they're turned.</p>
-          <button type="button" className="btn sm" onClick={() => navigate('designer')}>
-            Open Room Designer
-          </button>
-        </section>
-
-        <section className="card" style={{ padding: 18 }}>
           <h2 className="h2" style={{ marginBottom: 6 }}>Backups</h2>
           <p style={{ margin: '0 0 4px', fontSize: 14 }}>Every day, kept for {BACKUP_KEEP} days.</p>
           <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4B5563', wordBreak: 'break-all' }}>{dir ?? FALLBACK_DIR}</p>
@@ -240,6 +232,7 @@ export function SettingsScreen({ site, navigate }: ScreenProps) {
           )}
           {note && <p style={{ margin: '12px 0 0', fontSize: 13, color: '#374151' }}>{note}</p>}
         </section>
+        </div>
       </div>
 
       {open?.kind === 'drink' && <DrinkDialog site={site} drink={open.drink} onClose={() => setOpen(null)} />}

@@ -4,7 +4,7 @@
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 10px 20px; background: #FFFFFF; border-bottom: 1px solid var(--card-border); }
 .brand { display: flex; align-items: center; gap: 10px; margin-right: 6px; }
 .brand-mark { width: 34px; height: 34px; border-radius: 8px; background: var(--brand); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
-.brand-name { font-size: 15px; font-weight: 700; color: var(--text); }
+.brand-name { font-size: 16px; font-weight: 700; color: var(--text); }
 .brand-sub { font-size: 12px; color: var(--text-2); }
 .topnav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 8px; }
 /* Between the daily screens and the setup ones. */

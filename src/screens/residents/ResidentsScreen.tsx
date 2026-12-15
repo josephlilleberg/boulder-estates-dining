@@ -4,6 +4,7 @@ import { fullName } from '../../domain/model';
 import { PrintDialog } from '../../sheets/PrintDialog';
 import { useStore } from '../../state/store';
 import { FORM_PAGE, PrefsForm } from './PrefsForm';
+import { PrintButton } from '../../ui/PrintButton';
 import type { ScreenProps } from '../types';
 import { NameDialog } from './dialogs';
 import { buildList, type SortKey } from './list';
@@ -57,7 +58,7 @@ export function ResidentsScreen(props: ScreenProps) {
           onClose={() => setPrinting(false)}
         />
       )}
-      <section className="card" style={{ flex: '1 1 300px', maxWidth: 380, height: PANEL_HEIGHT, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <section className="card" style={{ flex: '1 1 320px', maxWidth: 380, height: PANEL_HEIGHT, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         <div style={{ padding: '16px 16px 12px', borderBottom: '1px solid #E5E7EB' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 12 }}>
             <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
@@ -65,9 +66,7 @@ export function ResidentsScreen(props: ScreenProps) {
             </h1>
             {!archivedView && (
               <span style={{ display: 'flex', gap: 6 }}>
-                <button type="button" className="btn sm" aria-haspopup="dialog" onClick={() => setPrinting(true)} title="A preferences form to fill in with a resident">
-                  Print…
-                </button>
+                <PrintButton onClick={() => setPrinting(true)} title="A preferences form to fill in with a resident" />
                 <button type="button" className="btn sm primary" onClick={() => setAdding(true)}>
                   + Add
                 </button>

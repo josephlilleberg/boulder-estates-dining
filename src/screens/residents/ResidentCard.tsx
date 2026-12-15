@@ -3,6 +3,7 @@ import { attendanceSummary, drinkSubtitle, extraText, seatLabel, statusText } fr
 import { CHAIR_LABEL, WEEKDAYS, drinkUnits, fullName, pouredInto, pouredTogether, type Chair, type Resident } from '../../domain/model';
 import type { MealName } from '../../domain/sites';
 import { act } from '../../state/act';
+import { familyOf, linkFamily, unlinkFamily } from '../../state/eventActions';
 import * as A from '../../state/residentActions';
 import { useStore } from '../../state/store';
 import { SwitchMark } from '../../ui/Switch';
@@ -23,12 +24,12 @@ const STATUS_CHOICES: { value: StatusChoice; label: string }[] = [
   { value: 'gone', label: 'Gone until further notice' },
 ];
 const STATUS_HINT: Record<StatusChoice, string> = {
-  active: 'Seated at every meal on their plan',
+  active: '',
   days: 'Pick the days they come; other days their seat prints empty',
   gone: 'Their seat is kept but prints empty',
 };
 
-export function ResidentCard({ resident: r, height, site, meal, onMeal }: Props) {
+export function ResidentCard({ resident: r, height, site, meal, onMeal, onResident }: Props) {
   const data = useStore((s) => s.data);
   const [menuOpen, setMenuOpen] = useState(false);
   const [dialog, setDialog] = useState<null | 'rename' | 'archive' | 'delete'>(null);
@@ -61,9 +62,9 @@ export function ResidentCard({ resident: r, height, site, meal, onMeal }: Props)
     <section className="card" style={{ flex: '999 1 520px', minWidth: 0, height, overflowY: 'auto' }}>
       <div style={{ position: 'sticky', top: 0, zIndex: 2, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16, padding: '18px 24px', background: '#FFFFFF', borderBottom: '1px solid #E5E7EB' }}>
         <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 700 }}>
+          <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>
             {name}
-            {r.nickname && <span style={{ fontSize: 15, fontWeight: 500, color: '#4B5563' }}> · goes by {r.nickname}</span>}
+            {r.nickname && <span style={{ fontSize: 14, fontWeight: 500, color: '#4B5563' }}> · goes by {r.nickname}</span>}
           </h2>
           <div style={{ fontSize: 13, color: '#4B5563', marginTop: 3 }}>
             {statusText(r) && <span style={{ color: '#B45309', fontWeight: 600 }}>{statusText(r)} · </span>}
@@ -113,13 +114,31 @@ export function ResidentCard({ resident: r, height, site, meal, onMeal }: Props)
       )}
 
       <div style={{ padding: '20px 24px 24px', display: 'flex', flexDirection: 'column', gap: 22 }}>
-        <div>
-          <div className="seclbl">Every meal</div>
+        {/* What staff look for first (allergies) is at the top. */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div className="group">
+            <div className="ghead">About</div>
+            <div className="grow" style={{ cursor: 'default', flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ flex: '1 1 120px', fontSize: 14, color: '#111827' }}>Allergies &amp; notes</span>
+              <Notes resident={r} />
+            </div>
+            <div className="grow" style={{ cursor: 'default', flexWrap: 'wrap' }}>
+              <span style={{ flex: '1 1 120px', fontSize: 14, color: '#111827' }}>Apt #</span>
+              <AptInput key={r.apt ?? ''} id={r.id} apt={r.apt} />
+            </div>
+            <div className="grow" style={{ cursor: 'default', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ flex: '1 1 160px', minWidth: 0 }}>
+                <div style={{ fontSize: 14, color: '#111827' }}>Family</div>
+                <div style={{ fontSize: 12, color: '#4B5563', marginTop: 2 }}>Seated together at events</div>
+              </div>
+              <Family key={r.id} resident={r} onResident={onResident} />
+            </div>
+          </div>
+          <div className="group">
+            <div className="ghead">Dining</div>
             <div className="grow" style={{ cursor: 'default', flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 160px', minWidth: 0 }}>
                 <div style={{ fontSize: 14, color: '#111827' }}>Meal plan</div>
-                <div style={{ fontSize: 12, color: '#4B5563', marginTop: 2 }}>Signed up for: they come and are seated</div>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} role="group" aria-label="Meal plan">
                 {meals.map((m) => {
@@ -143,7 +162,7 @@ export function ResidentCard({ resident: r, height, site, meal, onMeal }: Props)
             <div className="grow" style={{ cursor: 'default', flexWrap: 'wrap' }}>
               <div style={{ flex: '1 1 160px', minWidth: 0 }}>
                 <div style={{ fontSize: 14, color: '#111827' }}>Status</div>
-                <div style={{ fontSize: 12, color: '#4B5563', marginTop: 2 }}>{STATUS_HINT[choice]}</div>
+                {STATUS_HINT[choice] && <div style={{ fontSize: 12, color: '#4B5563', marginTop: 2 }}>{STATUS_HINT[choice]}</div>}
               </div>
               <select
                 aria-label="Status"
@@ -171,8 +190,14 @@ export function ResidentCard({ resident: r, height, site, meal, onMeal }: Props)
               </div>
             )}
             <div className="grow" style={{ cursor: 'default', flexWrap: 'wrap' }}>
-              <span style={{ flex: '1 1 120px', fontSize: 14, color: '#111827' }}>Apt #</span>
-              <AptInput key={r.apt ?? ''} id={r.id} apt={r.apt} />
+              <span style={{ flex: '1 1 120px', fontSize: 14, color: '#111827' }}>Chair</span>
+              <div className="segwrap" role="group" aria-label="Chair">
+                {CHAIRS.map((c) => (
+                  <button key={c} type="button" className={r.chair === c ? 'seg on' : 'seg'} aria-pressed={r.chair === c} onClick={() => act(`Chair: ${CHAIR_LABEL[c]}`, A.setChair(r.id, c))}>
+                    {CHAIR_LABEL[c]}
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="grow" style={{ cursor: 'default' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
@@ -183,28 +208,17 @@ export function ResidentCard({ resident: r, height, site, meal, onMeal }: Props)
                 <SwitchMark on={r.diabetic} />
               </button>
             </div>
+          </div>
+          <div className="group">
+            <div className="ghead">Events</div>
             <div className="grow" style={{ cursor: 'default' }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 14, color: '#111827' }}>Keeps their seat</div>
-                <div style={{ fontSize: 12, color: '#4B5563', marginTop: 2 }}>Arranging event seats never moves them; tablemates move instead</div>
+                <div style={{ fontSize: 12, color: '#4B5563', marginTop: 2 }}>Arranging an event never moves them; tablemates move instead</div>
               </div>
               <button type="button" className="swbtn" aria-pressed={!!r.stays} aria-label="Keeps their seat" onClick={() => act(r.stays ? 'Can move at events' : 'Keeps their seat', A.setStays(r.id, !r.stays))}>
                 <SwitchMark on={!!r.stays} />
               </button>
-            </div>
-            <div className="grow" style={{ cursor: 'default', flexWrap: 'wrap' }}>
-              <span style={{ flex: '1 1 120px', fontSize: 14, color: '#111827' }}>Chair</span>
-              <div className="segwrap" role="group" aria-label="Chair">
-                {CHAIRS.map((c) => (
-                  <button key={c} type="button" className={r.chair === c ? 'seg on' : 'seg'} aria-pressed={r.chair === c} onClick={() => act(`Chair: ${CHAIR_LABEL[c]}`, A.setChair(r.id, c))}>
-                    {CHAIR_LABEL[c]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="grow" style={{ cursor: 'default', flexWrap: 'wrap', alignItems: 'center' }}>
-              <span style={{ flex: '1 1 120px', fontSize: 14, color: '#111827' }}>Allergies &amp; notes</span>
-              <Notes resident={r} />
             </div>
           </div>
         </div>
@@ -261,7 +275,7 @@ export function ResidentCard({ resident: r, height, site, meal, onMeal }: Props)
           <div className="group" style={{ marginBottom: 14 }}>
             <div className="grow" style={{ cursor: 'default', minHeight: 56 }}>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 15, fontWeight: 700, color: '#111827' }}>{siteHasSwitch ? m : 'All meals'}</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: '#111827' }}>{siteHasSwitch ? m : 'All meals'}</div>
                 <div className={on && !seat ? 'mwhere warn' : 'mwhere'}>{where}</div>
               </div>
             </div>
@@ -386,7 +400,7 @@ function Notes({ resident: r }: { resident: Resident }) {
       {r.notes.map((n) => (
         <span key={n.id} className="tag">
           {n.text}
-          <button type="button" aria-label={`Remove note: ${n.text}`} onClick={() => act('Remove note', A.removeNote(n.id))} style={{ border: 0, background: 'transparent', color: '#9A3412', cursor: 'pointer', fontSize: 15, padding: '0 2px' }}>
+          <button type="button" aria-label={`Remove note: ${n.text}`} onClick={() => act('Remove note', A.removeNote(n.id))} style={{ border: 0, background: 'transparent', color: '#9A3412', cursor: 'pointer', fontSize: 16, padding: '0 2px' }}>
             ×
           </button>
         </span>
@@ -408,6 +422,70 @@ function Notes({ resident: r }: { resident: Resident }) {
       ) : (
         <button type="button" className="btn sm" onClick={() => setAdding(true)}>
           + Add note
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Family chips (click a name to open their page, × to unlink), plus a search behind "+ Add family". */
+function Family({ resident: r, onResident }: { resident: Resident; onResident: (id: string) => void }) {
+  const residents = useStore((s) => s.data.residents);
+  const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState('');
+  const mine = new Set(familyOf({ residents }, r.id));
+  const family = residents.filter((x) => x.id !== r.id && mine.has(x.id));
+  const needle = q.trim().toLowerCase();
+  const matches = needle ? residents.filter((x) => x.siteId === r.siteId && !x.archived && !mine.has(x.id) && `${x.first} ${x.last} ${x.nickname ?? ''}`.toLowerCase().includes(needle)).slice(0, 6) : [];
+  const close = () => (setQ(''), setAdding(false));
+  const link = async (x: Resident) => {
+    if (await act(`${fullName(r)} and ${fullName(x)} are family`, linkFamily(r.id, x.id))) close();
+  };
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'flex-end' }}>
+      {family.map((x) => (
+        <span key={x.id} style={{ display: 'inline-flex', alignItems: 'center', minHeight: 30, padding: '0 4px 0 10px', borderRadius: 6, background: '#FAF5FF', border: '1px solid #E9D5FF', fontSize: 13 }}>
+          <button type="button" title={`Open ${fullName(x)}'s page`} onClick={() => onResident(x.id)} style={{ border: 0, padding: 0, background: 'transparent', color: '#6B21A8', fontWeight: 600, fontSize: 13, fontFamily: 'inherit', cursor: 'pointer' }}>
+            {fullName(x)}
+            {x.archived ? ' (archived)' : ''}
+          </button>
+          <button type="button" aria-label={`Not family: ${fullName(x)}`} title="Not family" onClick={() => void act(`${fullName(x)} not family`, unlinkFamily(x.id))} style={{ border: 0, background: 'transparent', color: '#6B21A8', cursor: 'pointer', fontSize: 16, padding: '0 6px' }}>
+            ×
+          </button>
+        </span>
+      ))}
+      {adding ? (
+        <div style={{ width: 240 }}>
+          <input
+            autoComplete="off"
+            autoFocus
+            type="search"
+            className="text-input note-input"
+            style={{ width: '100%', boxSizing: 'border-box' }}
+            aria-label={`Family of ${fullName(r)}`}
+            placeholder="Type a resident's name"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') close();
+              else if (e.key === 'Enter' && matches.length === 1) void link(matches[0]!);
+            }}
+            onBlur={() => !needle && close()}
+          />
+          {needle && (
+            <div style={{ marginTop: 4, background: '#FFFFFF', border: '1px solid #DDD6FE', borderRadius: 8, overflow: 'hidden' }}>
+              {matches.map((x) => (
+                <button key={x.id} type="button" className="poprow" onClick={() => void link(x)}>
+                  {fullName(x)}
+                </button>
+              ))}
+              {!matches.length && <div style={{ padding: '8px 10px', fontSize: 13, color: '#4B5563' }}>No one by that name.</div>}
+            </div>
+          )}
+        </div>
+      ) : (
+        <button type="button" className="btn sm" onClick={() => setAdding(true)}>
+          + Add family
         </button>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import { type CSSProperties, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { isGone } from '../../domain/model';
 import { tagSize, type SeatKey, type SeatLabel, type SeatRoom } from './model';
 
@@ -20,6 +20,8 @@ interface Props {
   tableInfo?: Map<string, { text: string; dim: boolean }>;
   /** A printed page: empty seats draw nothing (no + marks). */
   printed?: boolean;
+  /** On Seating: no frame of its own (its page has the edge), and grey tables like the sheets'. */
+  onDesk?: boolean;
 }
 
 interface Drag {
@@ -37,6 +39,8 @@ const GUEST_TINT = '#FEF3C7';
 /** Sitting here for now: a light blue seat. Their own seat, held, shows their name greyed. */
 const TEMP_TINT = '#E0F2FE';
 const HELD_BG = '#F3F4F6';
+/** A long name ends in …. The line is only as tall as the font, so the padding keeps the tails of g, y and p from being cut off; the margin cancels it, so nothing moves. */
+const NAME: CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', padding: '3px 0', margin: '-3px 0' };
 
 const seatAt = (x: number, y: number): SeatKey | null => {
   const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-seat]');
@@ -55,7 +59,7 @@ export function dropTargetAt(x: number, y: number): { seat: SeatKey } | { table:
 // The section drawn to scale: tables, names against the table edge, "+" circles
 // on empty seats. Names drag with the pointer (not HTML5 drag and drop, which the
 // Windows webview hands to the app shell for file drops).
-export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, onDropTable, children, pinned, tableInfo, printed }: Props) {
+export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, onDropTable, children, pinned, tableInfo, printed, onDesk }: Props) {
   const drag = useRef<Drag | null>(null);
   const justDragged = useRef(false);
   const [ghost, setGhost] = useState<{ name: string; x: number; y: number; over: SeatKey | null } | null>(null);
@@ -89,7 +93,7 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
   };
 
   return (
-    <div style={{ position: 'relative', width: room.w, height: room.h, background: '#FFFFFF', border: '1.5px solid #9CA3AF', borderRadius: 10, flex: 'none', userSelect: 'none' }}>
+    <div style={{ position: 'relative', width: room.w, height: room.h, background: '#FFFFFF', border: onDesk ? '1.5px solid #FFFFFF' : '1.5px solid #9CA3AF', borderRadius: onDesk ? 0 : 10, flex: 'none', userSelect: 'none' }}>
       {room.tables.map((t) => {
         const info = tableInfo?.get(t.id);
         const dim = info?.dim || t.closed;
@@ -106,7 +110,7 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
               height: t.h,
               borderRadius: t.radius,
               transform: `rotate(${t.rotation}deg)`,
-              background: dim ? '#F3F4F6' : '#FFFFFF',
+              background: dim || onDesk ? '#F3F4F6' : '#FFFFFF',
               border: `1.5px ${dim ? 'dashed #9CA3AF' : 'solid #4B5563'}`,
             }}
           >
@@ -191,10 +195,10 @@ export function SeatRoomView({ room, selectedKey, picking, onSeatClick, onDrop, 
                 {lab.tag ? (
                   <span style={{ display: 'flex', flexDirection: lab.tagBelow ? 'column-reverse' : 'column', alignItems: 'center', lineHeight: 1, gap: 1, minWidth: 0, maxWidth: '100%', fontStyle: 'italic' }}>
                     <span style={{ fontSize: tagSize(lab.fontSize), fontWeight: 700, color: '#92400E' }}>{lab.tag}</span>
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '100%' }}>{lab.name}</span>
+                    <span style={{ ...NAME, whiteSpace: 'nowrap', maxWidth: '100%' }}>{lab.name}</span>
                   </span>
                 ) : (
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', fontStyle: lab.guest || lab.held ? 'italic' : undefined }}>{lab.name}</span>
+                  <span style={{ ...NAME, fontStyle: lab.guest || lab.held ? 'italic' : undefined }}>{lab.name}</span>
                 )}
               </>
             ) : (

@@ -23,6 +23,20 @@
 .content { flex: 1; display: flex; flex-wrap: wrap; align-items: stretch; }
 .main { flex: 1 1 100%; min-width: 0; box-sizing: border-box; padding: 16px 20px; }
 
+/* Always leave room for the scrollbar (Windows), so a longer page doesn't push everything left. */
+@media screen { html { scrollbar-gutter: stable; } }
+
+/* A picked button's text goes bold, which is wider: keep room for it, so picking one moves nothing. */
+.seg { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.seg svg { flex: none; }
+.seg [data-label]::after { content: attr(data-label); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+
+.segwrap.strong .seg { padding: 0 11px; }
+.segwrap.strong .seg.on { background: #2563EB; color: #FFFFFF; }
+/* Seating's header stays on one row in a small window. */
+@media (max-width: 1120px) { .seathead .seg, .seathead .segwrap.strong .seg { padding: 0 9px; } }
+.segline { align-self: center; width: 1px; height: 18px; margin: 0 2px; background: #CBD5E1; }
+
 /* Screen scaffolding shared by several screens. */
 .h1 { margin: 0; font-size: 20px; font-weight: 700; }
 .h2 { margin: 0; font-size: 16px; font-weight: 700; }

@@ -6,7 +6,8 @@ import { CHAIR_LABEL, type Chair } from '../domain/model';
 // One printed page at true size (96 px per inch). View and Print preview scale it
 // with a transform; the printed copy uses it as is. Styles copied from the mockup.
 
-const roomBox = (w: number, h: number): CSSProperties => ({ position: 'relative', width: w, height: h, border: '1px solid #9CA3AF', borderRadius: 4, background: '#FFFFFF' });
+/** `bare`: no outline, where the drawing sits in a frame already. */
+const roomBox = (w: number, h: number, bare = false): CSSProperties => ({ position: 'relative', width: w, height: h, border: `1px solid ${bare ? 'transparent' : '#9CA3AF'}`, borderRadius: 4, background: '#FFFFFF' });
 
 function Table({ t }: { t: TableDraw }) {
   return (
@@ -31,9 +32,9 @@ export function AlertBadge({ size = 11 }: { size?: number }) {
   );
 }
 
-function ServerBody({ room }: { room: ServerRoom }) {
+function ServerBody({ room, bare }: { room: ServerRoom; bare?: boolean }) {
   return (
-    <div style={roomBox(room.w, room.h)}>
+    <div style={roomBox(room.w, room.h, bare)}>
       {room.tables.map((t) => (
         <Table key={t.id} t={t} />
       ))}
@@ -218,9 +219,9 @@ function ArcBand({ l, t, w, h, arc, look, roundEnds, fs }: { l: number; t: numbe
   );
 }
 
-function SetupBody({ room }: { room: SetupRoom }) {
+function SetupBody({ room, bare }: { room: SetupRoom; bare?: boolean }) {
   return (
-    <div style={roomBox(room.w, room.h)}>
+    <div style={roomBox(room.w, room.h, bare)}>
       {room.tables.map((t) => (
         <Table key={t.id} t={t} />
       ))}
@@ -270,7 +271,7 @@ const creamerKey = <span style={{ flex: 'none', display: 'inline-block', width: 
 
 /**
  * The setup sheet's key, grouped by what each mark is about: chairs (the table edge), the table, the place setting.
- * `vertical` stacks the groups (View puts it beside the drawing), with every description lined up after
+ * `vertical` stacks the groups (Seating's preview puts it beside the drawing), with every description lined up after
  * a column of marks; otherwise the groups sit side by side under the drawing, each on one line, and wrap
  * whole when the page is narrow. `supper`: Supper's sheet has no +Glass chips (its drink pills show each cup on their band).
  */
@@ -292,9 +293,9 @@ export function SetupLegend({ vertical = false, supper = false }: { vertical?: b
         ]),
   ];
   return (
-    <div data-sheet-legend style={{ marginTop: vertical ? 0 : 12, display: 'flex', flexDirection: vertical ? 'column' : 'row', flexWrap: vertical ? undefined : 'wrap', gap: vertical ? 0 : 8, width: vertical ? 'max-content' : undefined, fontSize: 12, color: '#111827', ...(vertical ? { border: '1px solid #D1D5DB', borderRadius: 8, background: '#FFFFFF', overflow: 'hidden' } : {}) }}>
+    <div data-sheet-legend style={{ marginTop: vertical ? 0 : 12, display: 'flex', flexDirection: vertical ? 'column' : 'row', flexWrap: vertical ? undefined : 'wrap', gap: vertical ? 0 : 8, fontSize: vertical ? 13 : 12, color: '#111827' }}>
       {groups.map((g, i) => (
-        <div key={g.head} style={vertical ? { padding: '8px 14px 10px', borderTop: i ? '1px solid #E5E7EB' : undefined } : { padding: '6px 12px 7px', border: '1px solid #D1D5DB', borderRadius: 8, background: '#FFFFFF' }}>
+        <div key={g.head} style={vertical ? { padding: i ? '10px 0' : '0 0 10px', borderTop: i ? '1px solid #E5E7EB' : undefined } : { padding: '6px 12px 7px', border: '1px solid #D1D5DB', borderRadius: 8, background: '#FFFFFF' }}>
           <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '.07em', textTransform: 'uppercase', color: '#6B7280', marginBottom: 5 }}>{g.head}</div>
           <div style={vertical ? { display: 'grid', gridTemplateColumns: `${KEY_W}px max-content`, alignItems: 'center', gap: '6px 8px' } : { display: 'flex', alignItems: 'center', gap: 14 }}>
             {g.items.map(([mark, text]) =>
@@ -388,16 +389,25 @@ export function SheetPage({ page, shadow = true }: { page: PageData; shadow?: bo
   );
 }
 
+/** The frame Seating's map and its sheet previews are drawn in. */
+export const PAGE_EDGE: CSSProperties = { background: '#FFFFFF', outline: '1px solid #D1D5DB', boxShadow: '0 1px 6px rgba(17,24,39,.10)' };
+
 /**
- * A page scaled by `k` inside a box of the scaled size (so layout around it is right). CSS zoom, not a
- * transform: the app's webview draws transform-scaled text at one size and stretches it (blurry),
- * while zoom lays the text out at the size it's shown, so it stays sharp.
+ * Only a sheet's drawing (no paper, title or key), as large as fits in w × h: Seating's preview, in the
+ * same frame as its map. Bigger: CSS zoom, which lays the text out at the size it's shown, so it stays
+ * sharp. Smaller: a transform, since under zoom the Mac webview keeps small text at a minimum size and
+ * words outgrow their pills.
  */
-export function ScaledPage({ page, k }: { page: PageData; k: number }) {
+export function SheetDrawing({ page, w, h }: { page: PageData; w: number; h: number }) {
+  const b = page.body;
+  const own = b.kind === 'server' ? b.roomScale : b.room.scale;
+  const [W, H] = [(b.room.w + 2) * own, (b.room.h + 2) * own];
+  if (!b.room.w) return null;
+  const k = Math.min(1.5, w / W, h / H);
   return (
-    <div style={{ width: Math.round(page.w * k), height: Math.round(page.h * k), margin: '0 auto', position: 'relative' }}>
-      <div style={{ position: 'absolute', left: 0, top: 0, zoom: k }}>
-        <SheetPage page={page} />
+    <div style={{ width: Math.floor(W * k), height: Math.floor(H * k), position: 'relative', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', left: 0, top: 0, width: W, ...(k < 1 ? { transform: `scale(${k})`, transformOrigin: '0 0' } : { zoom: k }) }}>
+        <div style={{ zoom: own !== 1 ? own : undefined }}>{b.kind === 'server' ? <ServerBody room={b.room} bare /> : <SetupBody room={b.room} bare />}</div>
       </div>
     </div>
   );

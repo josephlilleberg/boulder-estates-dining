@@ -79,13 +79,13 @@ deleting a table) show a pop-up with an **Undo** button.
 
 ### Seating
 
-Pick the meal, then one of two modes: **Edit seats** (the map, where you seat and move people) or
-**Preview sheets** (the pages staff work from, exactly as they print; nothing is edited there). Each has
-one row of choices under it, and both share the section, so a mistake seen on Section 2's beverages
+Pick the meal, then one of two modes: **Edit** (the map, where you seat and move people) or
+**Preview** (what's on the pages staff work from; nothing is edited there). The sections (or
+sheets) are beside them, and both modes share the section, so a mistake seen on Section 2's beverages
 is fixed on Section 2's map. One **Print…** covers every meal.
 
-**Edit seats**: a map of the dining room, one button per open section (none at a meal with just one),
-with the seated, not seated and empty-seat counts beside them. The map, the Room Designer and the
+**Edit**: a map of the dining room, one button per open section (none at a meal with just one),
+with the seated and empty-seat counts in the Not seated card. The map, the Room Designer and the
 sheet previews scale to fit the window, so nothing needs scrolling.
 
 - Click a **+** on an empty seat to seat someone. The picker lists who's not seated yet.
@@ -99,12 +99,13 @@ sheet previews scale to fit the window, so nothing needs scrolling.
 - **Not seated** lists who's coming but has no seat. Drag a name onto a seat, or click it
   and then a seat.
 
-**Preview sheets**: **Setup** (the whole room), then the beverages: one page at Breakfast, one per
+**Preview**: **Setup** (the whole room), then the beverages: one page at Breakfast, one per
 section at Dinner. Supper has a single page for both.
 
 - A day (beverages only): today (the default) or one of the next six days. Anyone not here
-  that day prints as an empty seat; the day shows top right. The Setup sheet is for every day.
-- Each sheet is shown as the whole page, exactly as it prints.
+  that day prints as an empty seat; the day prints top right. The Setup sheet is for every day.
+- Each sheet's drawing is shown in the same frame as the map, with its title, dates, key and notes
+  beside it, and an **Edit** button that opens the same section's seats. **Print…** shows the pages themselves, exactly as they print.
 
 **Print…** opens the Print window: every meal's setup and beverage sheets, then its **Seating changes**
 (the dining room's change log: every seat, move, swap, clear and temporary move from the last 7 days,
@@ -134,7 +135,8 @@ meal tabs (each showing On or Off) pick the meal, so the top bar's meal picker i
 
 - **Name:** first, last and an optional **nickname**. The nickname is what shows on the
   seating map and server sheets ("Bobby F."). Names typed in lowercase are capitalized,
-  and the same first and last name can't be added twice (archived residents included).
+  and the same first and last name can't be added twice (archived residents included). **+ Add** starts
+  with no meals ticked.
 - **Meal plan:** a switch per meal (Breakfast, Dinner, Supper). On the plan is what makes them
   come and lets them be seated; off it, their seat at that meal is freed.
 - **Status:** **Active** (the default), **Here certain days** (pick the days they come) or **Gone

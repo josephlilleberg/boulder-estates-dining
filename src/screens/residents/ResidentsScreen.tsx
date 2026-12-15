@@ -146,7 +146,6 @@ export function ResidentsScreen(props: ScreenProps) {
           mode="add"
           site={site}
           // New residents start at Dinner, whatever meal is showing.
-          defaultMeal={props.site.meals.some((m) => m.meal === 'Dinner') ? 'Dinner' : props.meal}
           onClose={() => setAdding(false)}
           onSaved={(id) => {
             setAdding(false);

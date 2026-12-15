@@ -12,7 +12,7 @@ export type SheetKind = 'setup' | 'server' | 'combined';
 export interface SheetRef {
   key: string;
   kind: SheetKind;
-  /** On Seating: "Setup", "Section 1 beverages" (staff call the server sheets beverage sheets). */
+  /** On Seating: "Setup", "Section 1", or "Beverages" when there's one section (staff call the server sheets beverage sheets). */
   label: string;
   /** Print checkbox title and its one-line description. */
   printLabel: string;
@@ -51,7 +51,7 @@ export function sheetsFor(opening: MealOpening): SheetRef[] {
       (s): SheetRef => ({
         key: `server-${s.section}`,
         kind: 'server',
-        label: many ? `${s.label} beverages` : 'Beverages',
+        label: many ? s.label : 'Beverages',
         printLabel: many ? `Beverages · ${s.label}` : 'Beverages',
         sub: many ? 'Everyone in this section and their drinks' : 'Everyone and their drinks',
         paper: 'letter',

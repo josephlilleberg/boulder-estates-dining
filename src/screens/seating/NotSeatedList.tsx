@@ -1,9 +1,11 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { fullName, isGone, type Resident } from '../../domain/model';
 import type { SeatKey } from './model';
 
 interface Props {
   residents: Resident[];
+  /** The meal's totals (seated, empty seats), under the heading. */
+  counts: ReactNode;
   /** Who's being placed by click (highlighted). */
   placingId: string | null;
   /** Click a name: start placing them (then click any seat). */
@@ -17,7 +19,7 @@ const seatAt = (x: number, y: number): SeatKey | null => document.elementFromPoi
 // Residents coming to this meal without a seat. Click one to place them, or drag the
 // name straight onto a seat. Pointer events, as on the map (the Windows webview takes
 // HTML5 drag and drop for files).
-export function NotSeatedList({ residents, placingId, onPick, onDrop }: Props) {
+export function NotSeatedList({ residents, counts, placingId, onPick, onDrop }: Props) {
   const drag = useRef<{ id: string; sx: number; sy: number; moved: boolean } | null>(null);
   const [ghost, setGhost] = useState<{ name: string; x: number; y: number } | null>(null);
 
@@ -43,10 +45,11 @@ export function NotSeatedList({ residents, placingId, onPick, onDrop }: Props) {
   };
 
   return (
-    <section className="card" style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', marginBottom: residents.length ? 8 : 4 }}>
+    <section className="card" style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', flex: 'none' }}>
+      <div style={{ fontSize: 16, fontWeight: 700, color: '#111827', marginBottom: 2 }}>
         Not seated <span style={{ fontSize: 13, fontWeight: 500, color: '#6B7280' }}>{residents.length}</span>
       </div>
+      <div style={{ fontSize: 13, color: '#4B5563', marginBottom: 8 }}>{counts}</div>
       {residents.length === 0 ? (
         <p style={{ margin: 0, fontSize: 13, color: '#6B7280' }}>Everyone coming to this meal has a seat.</p>
       ) : (

@@ -131,6 +131,15 @@ describe('resident rules', () => {
     expect(store.get().data.residents.find((x) => x.id === id)).toBeUndefined();
   });
 
+  it('adds a resident with no meals, who comes to one once it is turned on', async () => {
+    const { id, ops } = A.addResident({ siteId: 'BE', first: 'Ada', last: 'Lovelace', meals: [] });
+    await store.change('Add', ops);
+    expect(res(store, id).attends).toEqual([]);
+    expect(res(store, id).onPlan).toEqual([]);
+    await store.change('On', A.setMealPlan(id, 'Supper', true));
+    expect(res(store, id).attends).toEqual(['Supper']);
+  });
+
   it('refuses blank names', async () => {
     await expect(store.change('Add', A.addResident({ siteId: 'BE', first: ' ', last: 'X', meals: [] }).ops)).rejects.toThrow(/name/);
   });

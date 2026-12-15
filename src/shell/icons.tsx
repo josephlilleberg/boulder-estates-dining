@@ -36,6 +36,12 @@ export const EventsIcon = () => (
 export const PrintIcon = ({ size = 19 }: { size?: number }) => (
   <Svg size={size}><path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M6 14h12v7H6z" /></Svg>
 );
+export const PencilIcon = ({ size = 19 }: { size?: number }) => (
+  <Svg size={size}><path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8.5 18.5z" /><path d="M14 6.5l3.5 3.5" /></Svg>
+);
+export const EyeIcon = ({ size = 19 }: { size?: number }) => (
+  <Svg size={size}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></Svg>
+);
 export const MealPlanIcon = () => (
   <Svg><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1" /><path d="M8.5 10l1.5 1.5 3-3M8.5 16l1.5 1.5 3-3" /><path d="M15 10.5h1.5M15 16.5h1.5" /></Svg>
 );

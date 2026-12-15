@@ -14,7 +14,7 @@ import { SwitchMark } from '../../ui/Switch';
 // ---- Add / rename ----------------------------------------------------------
 
 type NameProps =
-  | { mode: 'add'; site: Site; defaultMeal: MealName; onClose: () => void; onSaved: (id: string) => void }
+  | { mode: 'add'; site: Site; onClose: () => void; onSaved: (id: string) => void }
   | { mode: 'rename'; site: Site; resident: Resident; onClose: () => void; onSaved: (id: string) => void };
 
 export function NameDialog(props: NameProps) {
@@ -22,7 +22,8 @@ export function NameDialog(props: NameProps) {
   const [first, setFirst] = useState(r?.first ?? '');
   const [last, setLast] = useState(r?.last ?? '');
   const [nickname, setNickname] = useState(r?.nickname ?? '');
-  const [meals, setMeals] = useState<MealName[]>(props.mode === 'add' ? [props.defaultMeal] : []);
+  // None ticked to start: a guess that's wrong would put them on the plan and the sheets.
+  const [meals, setMeals] = useState<MealName[]>([]);
   const residents = useStore((s) => s.data.residents);
   // Caught as you type, so the button never saves a second copy of someone.
   const dup = A.duplicateMessage(A.duplicateOf({ residents }, props.site.id, first, last, r?.id));
@@ -81,7 +82,7 @@ export function NameDialog(props: NameProps) {
             Shown on the seating map and beverage sheets{first.trim() || last.trim() ? `, as “${shortName({ first: tidyName(first) || 'First', last: tidyName(last) || 'L', nickname: tidyName(nickname) || null })}”` : ''}.
           </span>
         </Field>
-        {props.mode === 'add' && props.site.meals.length > 1 && (
+        {props.mode === 'add' && (
           <Field label="Comes to">
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16 }}>
               {props.site.meals.map(({ meal }) => {
@@ -98,6 +99,7 @@ export function NameDialog(props: NameProps) {
                 );
               })}
             </div>
+            {!meals.length && <span style={{ display: 'block', marginTop: 6, fontSize: 12, color: '#4B5563' }}>None picked: they can't be seated until a meal is turned on, here or on their page.</span>}
           </Field>
         )}
       </form>
